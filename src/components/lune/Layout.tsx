@@ -1,5 +1,6 @@
 import React from 'react';
 import { PushBanner } from './PushControl';
+import SpaceMiniPlayer from './SpaceMiniPlayer';
 import { useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
@@ -30,6 +31,7 @@ const Layout = ({ children, className, noPadding = false }: LayoutProps) => {
           {children}
         </div>
       </main>
+      <SpaceMiniPlayer />
       <BottomNav />
     </div>
   );

@@ -10,6 +10,7 @@ import { SessionContextProvider } from "@/context/SessionContext";
 import { BadgesProvider } from "@/context/BadgesContext";
 import { SocialProvider } from "@/context/SocialContext";
 import { CallProvider } from "@/context/CallContext";
+import { SpaceProvider } from "@/context/SpaceContext";
 import CallOverlay from "./CallOverlay";
 import AppBackground from "./AppBackground";
 import CosmicFX from "./CosmicFX";
@@ -30,12 +31,14 @@ export const AppWrapper = ({ children }: { children: React.ReactNode }) => {
             <BadgesProvider>
             <TooltipProvider>
               <CallProvider>
+              <SpaceProvider>
                 <AppBackground />
                 <CosmicFX />
                 <Background />
                 {children}
                 <CallOverlay />
                 <OpeningSplash />
+              </SpaceProvider>
               </CallProvider>
               <Toaster />
               <Sonner />
