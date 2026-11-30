@@ -533,6 +533,19 @@ body {
 .lune-page-enter {
   animation: lune-page-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* A quick pop when something is liked or saved (the class is added as it turns on, so it plays once). */
+.lune-pop {
+  animation: lune-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes lune-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lune-pop { animation: none; }
+}
 @keyframes lune-page-in {
   from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
   to { opacity: 1; transform: none; filter: none; }

@@ -95,8 +95,9 @@ const ActionButton = ({
         active ? tones[0] : tones[1]
       )}
     >
-      <span className={cn('h-8 w-8 rounded-full flex items-center justify-center transition-colors', active ? tones[3] : tones[2])}>
-        <Icon size={17} strokeWidth={1.9} className={cn(fill && active && 'fill-current')} />
+      {/* 40px on phones (easier to tap), 32px with a mouse. */}
+      <span className={cn('h-10 w-10 sm:h-8 sm:w-8 rounded-full flex items-center justify-center transition-colors', active ? tones[3] : tones[2])}>
+        <Icon size={17} strokeWidth={1.9} className={cn(fill && active && 'fill-current lune-pop')} />
       </span>
       {count !== undefined && <span className="text-xs font-medium tabular-nums min-w-[1ch]">{count > 0 ? count : ''}</span>}
     </button>
