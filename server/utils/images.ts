@@ -18,3 +18,14 @@ export const imageHeaders = (contentType: string) => ({
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
 });
+
+export const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'] as const;
+export type VideoType = (typeof VIDEO_TYPES)[number];
+
+/** Short video clips: MP4 and iPhone MOV (an "ftyp" box at byte 4) and WebM (EBML header). */
+export const sniffVideo = (bytes: Uint8Array): VideoType | null => {
+  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+  if (bytes.length > 12 && ascii(4, 8) === 'ftyp') return ascii(8, 12) === 'qt  ' ? 'video/quicktime' : 'video/mp4';
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return 'video/webm';
+  return null;
+};

@@ -11,8 +11,8 @@ const MEDIA_PATH = /^\/api\/media\/([0-9a-f-]{36})$/;
 const MAX_PARTS = 10;
 const MAX_PICTURES = 10;
 
-interface PartInput { content?: unknown; images?: unknown }
-interface Body { content?: unknown; image_url?: unknown; images?: unknown; parts?: unknown; community?: unknown; quote_of?: unknown; poll?: unknown }
+interface PartInput { content?: unknown; images?: unknown; video?: unknown }
+interface Body { video?: unknown; content?: unknown; image_url?: unknown; images?: unknown; parts?: unknown; community?: unknown; quote_of?: unknown; poll?: unknown }
 const POLL_HOURS = [1, 6, 24, 72, 168];
 
 // Publishes a post, or a whole thread, with up to 10 pictures each.
@@ -21,6 +21,7 @@ const POLL_HOURS = [1, 6, 24, 72, 168];
 //   { content, image_url? }   the original single-post form, still accepted.
 // Pictures must be ones the caller uploaded to /api/media. Every part is checked by the hate-speech filter.
 //   quote_of: the ID of a post this one quotes (its preview shows inside the new post).
+//   video: '/api/media/<id>' (or parts[0].video): one short clip on the first post, instead of pictures.
 //   poll: { options: [2–4 texts of 1–80 characters], hours: 1 | 6 | 24 | 72 | 168 } on the first post.
 export default defineHandler(async (event) => {
   const me = await requirePermission(event, 'post.create');
@@ -34,6 +35,11 @@ export default defineHandler(async (event) => {
   if (!inputs.length || inputs.length > MAX_PARTS) throw new HTTPError(`A thread has 1 to ${MAX_PARTS} posts.`, { status: 400 });
   if (inputs.length > 1) await rateLimit('thread', me.id);
 
+  // One video on the first post (needs the reply-pictures/video migration).
+  const rawVideo = body.video ?? inputs[0]?.video;
+  if (rawVideo != null && (typeof rawVideo !== 'string' || !MEDIA_PATH.test(rawVideo))) throw new HTTPError('Upload your video again, then retry.', { status: 400 });
+  const video = (rawVideo as string | undefined) ?? null;
+
   const parts = inputs.map((input, index) => {
     const content = typeof input?.content === 'string' ? input.content.trim() : '';
     const raw = Array.isArray(input?.images) ? input.images : [];
@@ -42,8 +48,9 @@ export default defineHandler(async (event) => {
     const label = inputs.length > 1 ? ` (post ${index + 1})` : '';
     if (content.length > 2000) throw new HTTPError(`Posts must be 2,000 characters or fewer${label}.`, { status: 400 });
     if (images.length > MAX_PICTURES) throw new HTTPError(`A post can have up to ${MAX_PICTURES} pictures${label}.`, { status: 400 });
-    if (!content && !images.length) throw new HTTPError(`Write something or attach a picture${label}.`, { status: 400 });
-    return { content, images };
+    if (video && index === 0 && images.length) throw new HTTPError('A post can have pictures or a video, not both.', { status: 400 });
+    if (!content && !images.length && !(video && index === 0)) throw new HTTPError(`Write something or attach a picture${label}.`, { status: 400 });
+    return index === 0 && video ? { content, images, video } : { content, images };
   });
 
   const features = await feedFeatures();
@@ -58,6 +65,13 @@ export default defineHandler(async (event) => {
   if (ids.length) {
     const owned = await sql`select id from public.media where id = any(${ids}::uuid[]) and owner_id = ${me.id}`;
     if (owned.length !== ids.length) throw new HTTPError('Upload your pictures again, then retry.', { status: 400 });
+  }
+
+  if (video) {
+    const [ready] = await sql`select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'posts' and column_name = 'video_url') as ok`;
+    if (!ready?.ok) throw new HTTPError('Video posts aren’t available yet.', { status: 503 });
+    const [mine] = await sql`select 1 from public.media where id = ${MEDIA_PATH.exec(video)![1]} and owner_id = ${me.id} and content_type like 'video/%'`;
+    if (!mine) throw new HTTPError('Upload your video again, then retry.', { status: 400 });
   }
 
   let community: string | null = null;
@@ -99,6 +113,7 @@ export default defineHandler(async (event) => {
       const [created] = await sql`select public.create_post_thread(${me.id}, ${community}, ${JSON.stringify(parts)}::jsonb) as id`;
       rootId = created.id as string;
     } else {
+      if (video) throw new HTTPError('Video posts aren’t available yet.', { status: 503 });
       // The original single post, for a database without the new columns.
       const [created] = await sql`insert into public.posts (user_id, content, image_url) values (${me.id}, ${parts[0].content}, ${parts[0].images[0] ?? null}) returning id`;
       rootId = created.id as string;

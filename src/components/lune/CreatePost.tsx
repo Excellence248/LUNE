@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Image as ImageIcon, X, UserRound, Loader2, Plus, ListTree, BarChart3 } from 'lucide-react';
+import { Image as ImageIcon, Film, X, UserRound, Loader2, Plus, ListTree, BarChart3 } from 'lucide-react';
 import { QuoteCard } from './PostExtras';
 import type { Post } from '@/context/SocialContext';
 
 const POLL_LENGTHS: [number, string][] = [[1, '1 hour'], [6, '6 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days']];
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { useSocial, type PostPart } from '@/context/SocialContext';
+import { MAX_VIDEO_BYTES, VIDEO_TYPES, useSocial, type PostPart } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
 import { showSuccess, showError } from '@/utils/toast';
 import { hasPostedFirst, markPostedFirst } from '@/lib/onboarding';
@@ -28,6 +28,17 @@ const Thumb = ({ file, disabled, onRemove }: { file: File; disabled: boolean; on
   );
 };
 
+const VideoThumb = ({ file, disabled, onRemove }: { file: File; disabled: boolean; onRemove: () => void }) => {
+  const url = useMemo(() => URL.createObjectURL(file), [file]);
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  return (
+    <div className="relative mb-3 overflow-hidden rounded-xl border border-white/10 bg-black">
+      <video src={url} controls playsInline preload="metadata" className="max-h-80 w-full" aria-label="Video to post" />
+      <button type="button" disabled={disabled} onClick={onRemove} aria-label="Remove video" className="absolute right-2 top-2 rounded-full bg-black/65 p-1 text-white"><X size={14} /></button>
+    </div>
+  );
+};
+
 /** Composer for the home feed and for communities. Up to 10 pictures per post; "Add another post" makes a thread. */
 const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: string; onPosted?: () => void; placeholder?: string; quote?: Post }) => {
   // A poll on the first post: 2–4 options and how long it runs.
@@ -36,6 +47,9 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
   const [posting, setPosting] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  // One short clip on the first post, instead of pictures.
+  const [video, setVideo] = useState<File | null>(null);
   const pickFor = useRef(0);
   const nextKey = useRef(1);
   const busy = useRef(false);
@@ -45,7 +59,17 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
 
   const change = (key: number, patch: Partial<Draft>) => setDrafts(previous => previous.map(draft => draft.key === key ? { ...draft, ...patch } : draft));
   const pollReady = !poll || (poll.options.filter(option => option.trim()).length >= 2 && !!drafts[0]?.content.trim());
-  const ready = pollReady && drafts.every(draft => draft.content.trim() || draft.images.length) && drafts.some(draft => draft.content.trim() || draft.images.length);
+  const filled = (draft: Draft, index: number) => !!(draft.content.trim() || draft.images.length || (index === 0 && video));
+  const ready = pollReady && drafts.every(filled);
+
+  const handleVideo = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!VIDEO_TYPES.includes(file.type)) return showError('Choose an MP4, WebM or MOV video.');
+    if (file.size > MAX_VIDEO_BYTES) return showError('Videos must be 4 MB or smaller. Try a shorter clip.');
+    setVideo(file);
+  };
 
   const handleFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(event.target.files ?? []);
@@ -65,7 +89,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
     busy.current = true;
     setPosting(true);
     try {
-      const parts: PostPart[] = drafts.map(draft => ({ content: draft.content, images: draft.images }));
+      const parts: PostPart[] = drafts.map((draft, index) => ({ content: draft.content, images: draft.images, video: index === 0 ? video : null }));
       await publish(parts, {
         community,
         quoteOf: quote?.id,
@@ -73,6 +97,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
         onProgress: (done, total) => setProgress(total ? { done, total } : null),
       });
       setPoll(null);
+      setVideo(null);
       if (!community) markPostedFirst(user.id);
       setDrafts([{ key: nextKey.current++, content: '', images: [] }]);
       showSuccess(parts.length > 1 ? 'Your thread was posted.' : community ? 'Your post is in the community.' : 'Your public post was saved.');
@@ -105,6 +130,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
   return (
     <div className="px-4 md:px-6 pt-5 pb-3">
       <input type="file" ref={fileInputRef} onChange={handleFiles} multiple accept={PICTURE_TYPES.join(',')} className="hidden" aria-label="Choose pictures" />
+      <input type="file" ref={videoInputRef} onChange={handleVideo} accept={VIDEO_TYPES.join(',')} className="hidden" aria-label="Choose a video" />
       {drafts.map((draft, index) => (
         <div key={draft.key} className="flex gap-3.5">
           <div className="flex flex-col items-center">
@@ -159,6 +185,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
               </div>
             )}
             {index === 0 && quote && <div className="mb-3"><QuoteCard quote={{ id: quote.id, user_id: quote.user_id, content: quote.content, created_at: quote.created_at, images: quote.images ?? [], profiles: quote.profiles }} compact /></div>}
+            {index === 0 && video && <VideoThumb file={video} disabled={posting} onRemove={() => setVideo(null)} />}
             {draft.images.length > 0 && (
               <div className="mt-2 mb-3 grid max-w-md grid-cols-3 gap-1.5 sm:grid-cols-4">
                 {draft.images.map((file, at) => <Thumb key={`${file.name}-${file.size}-${at}`} file={file} disabled={posting} onRemove={() => change(draft.key, { images: draft.images.filter((_, i) => i !== at) })} />)}
@@ -166,8 +193,9 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
             )}
             <div className="flex items-center justify-between pt-2.5 border-t border-white/[0.06]">
               <div className="flex items-center gap-1">
-                <button type="button" disabled={posting || draft.images.length >= MAX_PICTURES} onClick={() => { pickFor.current = draft.key; fileInputRef.current?.click(); }} aria-label="Add pictures" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><ImageIcon size={18} /></button>
+                <button type="button" disabled={posting || draft.images.length >= MAX_PICTURES || (index === 0 && !!video)} onClick={() => { pickFor.current = draft.key; fileInputRef.current?.click(); }} aria-label="Add pictures" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><ImageIcon size={18} /></button>
                 {draft.images.length > 0 && <span className="text-xs text-white/40 tabular-nums">{draft.images.length}/{MAX_PICTURES}</span>}
+                {index === 0 && <button type="button" disabled={posting || !!video || draft.images.length > 0} onClick={() => videoInputRef.current?.click()} aria-label="Add a video" title="Add a video (up to 4 MB)" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><Film size={18} /></button>}
                 {index === 0 && !poll && <button type="button" disabled={posting} onClick={() => setPoll({ options: ['', ''], hours: 24 })} aria-label="Add a poll" title="Add a poll" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><BarChart3 size={18} /></button>}
               </div>
               <span className="text-xs text-white/35 tabular-nums">{draft.content.length}/2000</span>

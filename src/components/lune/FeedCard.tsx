@@ -1,13 +1,14 @@
 "use client";
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Repeat2, Heart, Coins, SendHorizontal, MoreHorizontal, Trash2, Flag, Ban, Users, ListTree, Bookmark, Quote, Pencil, Pin } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MessageCircle, Repeat2, Heart, Coins, SendHorizontal, MoreHorizontal, Trash2, Flag, Ban, Users, ListTree, Bookmark, Quote, Pencil, Pin, Image as ImageIcon, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import CreatePost from './CreatePost';
 import { PollView, QuoteCard } from './PostExtras';
 import MentionSuggestions from './MentionSuggestions';
-import ImageGrid from './ImageGrid';
+import ImageGrid, { Lightbox } from './ImageGrid';
+import { PICTURE_TYPES } from '@/lib/images';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ConfirmDialog, { type Confirm } from './ConfirmDialog';
@@ -122,6 +123,12 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
   const [isTipOpen, setIsTipOpen] = useState(false);
   const [showComments, setShowComments] = useState(initialCommentsOpen);
   const [commentInput, setCommentInput] = useState('');
+  // One picture (or GIF) attached to the reply being written, and a reply picture opened full screen.
+  const [replyPicture, setReplyPicture] = useState<File | null>(null);
+  const replyPicturePreview = useMemo(() => (replyPicture ? URL.createObjectURL(replyPicture) : null), [replyPicture]);
+  useEffect(() => () => { if (replyPicturePreview) URL.revokeObjectURL(replyPicturePreview); }, [replyPicturePreview]);
+  const replyPictureInput = useRef<HTMLInputElement>(null);
+  const [openPicture, setOpenPicture] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [likeOverride, setLikeOverride] = useState<{ userId: string; active: boolean } | null>(null);
   const [repostOverride, setRepostOverride] = useState<{ userId: string; active: boolean } | null>(null);
@@ -137,7 +144,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
 
   useEffect(() => { setLikeOverride(null); }, [sourcePost.likes, currentUser?.id]);
   useEffect(() => { setRepostOverride(null); }, [sourcePost.reposts, currentUser?.id]);
-  useEffect(() => { setCommentInput(''); setSavedReplies([]); }, [sourcePost.id, currentUser?.id]);
+  useEffect(() => { setCommentInput(''); setReplyPicture(null); setSavedReplies([]); }, [sourcePost.id, currentUser?.id]);
 
   const post = {
     ...sourcePost,
@@ -209,12 +216,13 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
 
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!commentInput.trim() || !currentUser) return;
+    if ((!commentInput.trim() && !replyPicture) || !currentUser) return;
     let reply: Reply | undefined;
-    if (await handleAction(async () => { reply = await addComment(post.id, commentInput, replyTarget?.id); })) {
+    if (await handleAction(async () => { reply = await addComment(post.id, commentInput, replyTarget?.id, replyPicture); })) {
       const savedReply = reply;
       if (savedReply) setSavedReplies(previous => [...previous, savedReply]);
       setCommentInput('');
+      setReplyPicture(null);
       setReplyTarget(null);
     }
   };
@@ -293,6 +301,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
 
   return (
     <article className="lune-spot lune-spot--soft px-4 md:px-6 py-4 hover:bg-white/[0.015] transition-colors">
+      {openPicture && <Lightbox images={[openPicture]} start={0} onClose={() => setOpenPicture(null)} />}
       {pinned && post.pinned !== undefined && (
         <p className="mb-2 ml-7 flex items-center gap-2 text-xs font-medium text-white/40"><Pin size={13} className="text-lune-300" />Pinned</p>
       )}
@@ -390,6 +399,10 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
           )}
 
           <ImageGrid images={post.images?.length ? post.images : post.image_url ? [post.image_url] : []} />
+          {post.video_url && (
+            <video src={post.video_url} controls playsInline preload="metadata" onClick={e => e.stopPropagation()}
+              className="mt-3 max-h-[480px] w-full rounded-2xl border border-white/10 bg-black" aria-label="Video" />
+          )}
           {post.quote && <QuoteCard quote={post.quote} />}
           {post.poll && <PollView postId={post.id} poll={post.poll} />}
 
@@ -512,7 +525,12 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                         )}
                       </div>
                       {nested && reply.reply_to_username && <p className="text-[11px] text-white/35">Replying to <button onClick={() => navigateToProfile(reply.reply_to_username ?? undefined)} className="text-lune-300 hover:underline">@{reply.reply_to_username}</button></p>}
-                      <p className="selectable whitespace-pre-wrap text-sm text-white/70 leading-relaxed break-words">{renderContent(reply.content, goTo)}</p>
+                      {reply.content && <p className="selectable whitespace-pre-wrap text-sm text-white/70 leading-relaxed break-words">{renderContent(reply.content, goTo)}</p>}
+                      {reply.image_url && (
+                        <button type="button" onClick={() => setOpenPicture(reply.image_url ?? null)} aria-label="Open picture" className="mt-1.5 block overflow-hidden rounded-xl border border-white/10">
+                          <img src={reply.image_url} alt="Picture in reply" loading="lazy" className="max-h-64 max-w-full object-cover" />
+                        </button>
+                      )}
                       <div className="mt-1 flex items-center gap-4 text-[11px] text-white/40">
                         <button type="button" disabled={!currentUser} onClick={() => answer(reply)} aria-label={`Reply to @${reply.profiles?.username ?? 'this reply'}`} className="flex items-center gap-1 hover:text-lune-300 disabled:opacity-50"><MessageCircle size={13} />Reply</button>
                         <button type="button" disabled={!currentUser} onClick={() => void likeReply(reply)} aria-pressed={liked} aria-label={liked ? 'Unlike reply' : 'Like reply'} className={cn('flex items-center gap-1 transition-colors disabled:opacity-50', liked ? 'text-pink-400' : 'hover:text-pink-400')}>
@@ -541,7 +559,21 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                       <button type="button" onClick={() => setReplyTarget(null)} aria-label="Cancel replying to this reply" className="ml-auto text-white/40 hover:text-white">✕</button>
                     </p>
                   )}
+                  {replyPicturePreview && (
+                    <div className="relative ml-1 inline-block overflow-hidden rounded-xl border border-white/10">
+                      <img src={replyPicturePreview} alt="Picture to send" className="h-20 w-20 object-cover" />
+                      <button type="button" disabled={pending} onClick={() => setReplyPicture(null)} aria-label="Remove picture" className="absolute right-1 top-1 rounded-full bg-black/65 p-0.5 text-white"><X size={12} /></button>
+                    </div>
+                  )}
+                  <input type="file" ref={replyPictureInput} accept={PICTURE_TYPES.join(',')} className="hidden" aria-label="Choose a picture for your reply" onChange={e => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    if (!PICTURE_TYPES.includes(file.type)) { showError('Choose a JPG, PNG, WebP or GIF picture.'); return; }
+                    setReplyPicture(file);
+                  }} />
                   <div className="relative flex gap-2">
+                  <button type="button" disabled={pending} onClick={() => replyPictureInput.current?.click()} aria-label="Add a picture or GIF" title="Add a picture or GIF" className="h-9 w-9 shrink-0 flex items-center justify-center rounded-full text-lune-300 hover:bg-lune-500/10 disabled:opacity-40"><ImageIcon size={17} /></button>
                   <MentionSuggestions text={commentInput} caret={caret} onPick={(next, at) => {
                     setCommentInput(next);
                     setCaret(at);
@@ -561,7 +593,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                   />
                   <button
                     type="submit"
-                    disabled={!commentInput.trim() || pending}
+                    disabled={(!commentInput.trim() && !replyPicture) || pending}
                     aria-label="Send reply"
                     className="lune-btn h-9 w-9 px-0 shrink-0"
                   >

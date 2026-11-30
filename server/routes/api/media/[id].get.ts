@@ -1,12 +1,23 @@
 import { defineHandler } from 'nitro';
 import { HTTPError, getRouterParam } from 'nitro/h3';
 import { uuidParam } from '../../../utils/admin';
+import { parseRange } from '../../../utils/audio';
 import { sql } from '../../../utils/db';
 import { imageHeaders } from '../../../utils/images';
 
+// An uploaded picture or video. Videos answer byte ranges: Safari won't play a video without them, and
+// every browser needs them to skip ahead.
 export default defineHandler(async (event) => {
   const id = uuidParam(getRouterParam(event, 'id'));
   const [row] = await sql`select content_type, encode(bytes, 'base64') as data from public.media where id = ${id}`;
-  if (!row) throw new HTTPError('Image not found', { status: 404 });
-  return new Response(Buffer.from(row.data, 'base64'), { headers: imageHeaders(row.content_type) });
+  if (!row) throw new HTTPError('Not found', { status: 404 });
+  const bytes = Buffer.from(row.data as string, 'base64');
+  const headers: Record<string, string> = { ...imageHeaders(row.content_type as string), 'Accept-Ranges': 'bytes' };
+  const range = parseRange(event.req.headers.get('range'), bytes.length);
+  if (range === 'unsatisfiable') return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${bytes.length}` } });
+  if (range) {
+    const part = bytes.subarray(range.start, range.end + 1);
+    return new Response(part, { status: 206, headers: { ...headers, 'Content-Range': `bytes ${range.start}-${range.end}/${bytes.length}`, 'Content-Length': String(part.length) } });
+  }
+  return new Response(bytes, { headers: { ...headers, 'Content-Length': String(bytes.length) } });
 });

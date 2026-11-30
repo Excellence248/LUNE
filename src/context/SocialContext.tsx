@@ -41,6 +41,8 @@ export interface Reply {
   reply_to_username?: string | null;
   /** Who liked this reply. */
   likes?: { user_id: string }[];
+  /** One picture attached to the reply. */
+  image_url?: string | null;
 }
 
 export interface Post {
@@ -50,6 +52,8 @@ export interface Post {
   image_url?: string;
   /** Every picture on the post (up to 10), in order. Older posts list their single image here too. */
   images?: string[];
+  /** A short video clip on the post (instead of pictures). */
+  video_url?: string | null;
   /** How many follow-up posts the author added in a thread (on the first post). */
   thread_count?: number;
   thread_root_id?: string | null;
@@ -96,7 +100,10 @@ export interface ReportTarget {
   label?: string;
 }
 
-export interface PostPart { content: string; images: File[] }
+export interface PostPart { content: string; images: File[]; /** Only on the first part. */ video?: File | null }
+
+export const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+export const MAX_VIDEO_BYTES = 4 * 1024 * 1024;
 
 interface SocialContextType {
   posts: Post[];
@@ -125,7 +132,7 @@ interface SocialContextType {
   toggleBookmark: (postId: string) => Promise<boolean>;
   toggleLike: (postId: string) => Promise<boolean>;
   toggleRepost: (postId: string) => Promise<boolean>;
-  addComment: (postId: string, content: string, parentId?: string | null) => Promise<Reply>;
+  addComment: (postId: string, content: string, parentId?: string | null, picture?: File | null) => Promise<Reply>;
   followUser: (targetUserId: string) => Promise<void>;
   unfollowUser: (targetUserId: string) => Promise<void>;
   isFollowing: (targetUserId: string) => boolean;
@@ -292,7 +299,11 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
       const label = parts.length > 1 ? ` (post ${index + 1})` : '';
       if (part.content.trim().length > 2000) throw new Error(`Posts must be 2,000 characters or fewer${label}.`);
       if (part.images.length > MAX_PICTURES) throw new Error(`A post can have up to ${MAX_PICTURES} pictures${label}.`);
-      if (!part.content.trim() && !part.images.length) throw new Error(`Write something or attach a picture${label}.`);
+      if (index > 0 && part.video) throw new Error('Only the first post of a thread can have a video.');
+      if (part.video && part.images.length) throw new Error('A post can have pictures or a video, not both.');
+      if (part.video && !VIDEO_TYPES.includes(part.video.type)) throw new Error('Choose an MP4, WebM or MOV video.');
+      if (part.video && part.video.size > MAX_VIDEO_BYTES) throw new Error('Videos must be 4 MB or smaller.');
+      if (!part.content.trim() && !part.images.length && !part.video) throw new Error(`Write something or attach a picture${label}.`);
     });
     if (postingUsers.current.has(author)) throw new Error('Your post is already being saved.');
     postingUsers.current.add(author);
@@ -301,8 +312,9 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
       let done = 0;
       options.onProgress?.(0, files.length);
       const urls = await uploadPictures(files, count => { done = count; options.onProgress?.(done, files.length); });
+      const video = parts[0].video ? await uploadImage(parts[0].video) : undefined;
       let cursor = 0;
-      const body = { parts: parts.map(part => ({ content: part.content.trim(), images: urls.slice(cursor, cursor += part.images.length) })), community: options.community, quote_of: options.quoteOf, poll: options.poll };
+      const body = { video, parts: parts.map(part => ({ content: part.content.trim(), images: urls.slice(cursor, cursor += part.images.length) })), community: options.community, quote_of: options.quoteOf, poll: options.poll };
       if (currentUserId.current !== author) throw new Error('Your account changed while posting. Log in and try again.');
       const post = await api<Post>('/api/posts', { method: 'POST', body });
       if (!options.community) {
@@ -336,15 +348,16 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
     } finally { busyRelations.current.delete(key); }
   };
 
-  const addComment = async (postId: string, content: string, parentId?: string | null): Promise<Reply> => {
+  const addComment = async (postId: string, content: string, parentId?: string | null, picture?: File | null): Promise<Reply> => {
     const author = requireAccount();
     const text = content.trim();
-    if (!text || text.length > 1000) throw new Error('Replies must contain 1–1,000 characters.');
+    if (text.length > 1000 || (!text && !picture)) throw new Error('Replies must contain 1–1,000 characters or a picture.');
     const key = `reply:${author}:${postId}`;
     if (busyRelations.current.has(key)) throw new Error('Your reply is already being saved.');
     busyRelations.current.add(key);
     try {
-      const reply = await api<Reply>(`/api/posts/${postId}/replies`, { method: 'POST', body: { content: text, ...(parentId ? { parent_id: parentId } : {}) } });
+      const image = picture ? await uploadImage(await prepareImage(picture)) : undefined;
+      const reply = await api<Reply>(`/api/posts/${postId}/replies`, { method: 'POST', body: { content: text, ...(parentId ? { parent_id: parentId } : {}), ...(image ? { image_url: image } : {}) } });
       requestNumber.current += 1;
       setPosts(previous => previous.map(post => post.id === postId ? { ...post, replies: [...(post.replies || []).filter(row => row.id !== reply.id), reply] } : post));
       await fetchPosts();
