@@ -4,6 +4,7 @@ import { uuidParam } from '../../../utils/admin';
 import { requireViewer } from '../../../utils/auth';
 import { isMissingSchema } from '../../../utils/calls';
 import { sql } from '../../../utils/db';
+import { unlessUnchanged } from '../../../utils/lean';
 import { forgetMessageFeatures, messageFeatures, messageParts, type MessageFeatures } from '../../../utils/messages';
 
 // The conversation between the caller and member :id, oldest first (the latest 100 messages), plus
@@ -44,12 +45,12 @@ export default defineHandler(async (event) => {
   let features = await messageFeatures();
   if (!conversation || member.blocked) return { member, messages: [], features, unreadIds: [] };
   try {
-    return await load(features);
+    return unlessUnchanged(event, await load(features));
   } catch (error) {
     // A migration was applied since we last looked: learn what the database has now and try once more.
     if (!isMissingSchema(error)) throw error;
     forgetMessageFeatures();
     features = await messageFeatures();
-    return await load(features);
+    return unlessUnchanged(event, await load(features));
   }
 });

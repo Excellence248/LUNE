@@ -1,4 +1,5 @@
 import { defineHandler } from 'nitro';
+import { getQuery } from 'nitro/h3';
 import { requireViewer } from '../../../utils/auth';
 import { isMissingSchema } from '../../../utils/calls';
 import { sql } from '../../../utils/db';
@@ -9,6 +10,15 @@ export default defineHandler(async (event) => {
   event.res.headers.set('Cache-Control', 'no-store');
   const { profile } = await requireViewer(event);
   const me = profile.id;
+
+  // ?count=1: just the number of unread messages, for the badge (a tiny answer instead of the whole list).
+  if (getQuery(event).count === '1') {
+    const [row] = await sql`
+      select count(*)::int as unread from public.direct_messages d join public.conversations c on c.id = d.conversation_id
+      where (c.member_a = ${me} or c.member_b = ${me}) and d.sender_id <> ${me} and d.read_at is null
+        and not public.is_blocked_between(c.member_a, c.member_b)`;
+    return { unread: row.unread as number };
+  }
 
   const withExtras = () => sql`
     select o.id as user_id, o.username, o.display_name, public.avatar_src(o) as avatar_url,

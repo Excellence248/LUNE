@@ -14,7 +14,7 @@ export const useUnreadMessages = () => {
 
   const refresh = useCallback(async () => {
     if (!userId) { setUnread(0); return; }
-    const data = await api<{ unread: number }>('/api/messages').catch(() => null);
+    const data = await api<{ unread: number }>('/api/messages?count=1').catch(() => null);
     if (data) setUnread(data.unread);
   }, [userId]);
 

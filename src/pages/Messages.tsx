@@ -714,10 +714,17 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
   const lastSeen = useRef(cached ? signatureOf(cached.messages) : '');
   const knownCount = useRef(cached?.messages.length ?? 0);
   const dividerSet = useRef(false);
+  const threadVersion = useRef<string | null>(null);
+  const lastActivity = useRef(Date.now());
 
   const load = useCallback(async () => {
     try {
-      const data = await api<ThreadData>(`/api/messages/${peer.id}`);
+      // An unchanged conversation comes back as { unchanged: true }: nothing to download or redraw.
+      const result = await api<(ThreadData & { v?: string }) | { unchanged: true; v: string }>(`/api/messages/${peer.id}${threadVersion.current ? `?v=${threadVersion.current}` : ''}`);
+      if (result.v) threadVersion.current = result.v;
+      if ('unchanged' in result) { setLoadError(''); return; }
+      const data = result;
+      lastActivity.current = Math.max(lastActivity.current, ...data.messages.slice(-1).map(message => new Date(message.created_at).getTime()));
       remember(myId, peer.id, data);
       setMember(data.member);
       setFeatures(data.features);
@@ -748,10 +755,18 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
     }
   }, [peer.id, myId, onActivity]);
 
+  // Check every 4 seconds while the conversation is active, every 8 once it has been quiet for 2 minutes.
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 4000);
-    return () => clearInterval(timer);
+    let timer = 0;
+    let stopped = false;
+    const tick = async () => {
+      if (document.visibilityState === 'visible') await load();
+      if (stopped) return;
+      const quiet = Date.now() - lastActivity.current > 2 * 60 * 1000;
+      timer = window.setTimeout(() => void tick(), quiet ? 8000 : 4000);
+    };
+    void tick();
+    return () => { stopped = true; window.clearTimeout(timer); };
   }, [load]);
 
   // When the keyboard opens or closes the visible area changes size: stay on the newest message if you were there.
@@ -796,6 +811,7 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
 
   const appendSent = (sent: ThreadMessage) => {
     stick.current = true;
+    lastActivity.current = Date.now();
     setMessages(previous => {
       const next = previous.some(message => message.id === sent.id) ? previous : [...previous, sent];
       lastSeen.current = signatureOf(next);

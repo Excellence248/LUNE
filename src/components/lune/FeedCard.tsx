@@ -107,6 +107,8 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
   const { user: currentUser } = useWallet();
   const { toggleLike, toggleRepost, addComment, followUser, unfollowUser, isFollowing, followingLoading, followingError, deletePost, deleteReply, isBlocked, blockUser, isBookmarked, toggleBookmark } = useSocial();
   const [quoting, setQuoting] = useState(false);
+  // Lists send only the newest reply; the full list loads the first time the replies are opened.
+  const [fullReplies, setFullReplies] = useState<Reply[] | null>(null);
   // Editing your own post's text, and whether it is pinned to your profile (changed here).
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState('');
@@ -136,13 +138,24 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
     ...sourcePost,
     likes: likeOverride ? [...(sourcePost.likes || []).filter(row => row.user_id !== likeOverride.userId), ...(likeOverride.active ? [{ user_id: likeOverride.userId }] : [])] : sourcePost.likes,
     reposts: repostOverride ? [...(sourcePost.reposts || []).filter(row => row.user_id !== repostOverride.userId), ...(repostOverride.active ? [{ user_id: repostOverride.userId }] : [])] : sourcePost.reposts,
-    replies: [...(sourcePost.replies || []), ...savedReplies.filter(reply => !sourcePost.replies?.some(row => row.id === reply.id))]
+    replies: [...(fullReplies ?? sourcePost.replies ?? []), ...savedReplies.filter(reply => !(fullReplies ?? sourcePost.replies)?.some(row => row.id === reply.id))]
       .filter(reply => !isBlocked(reply.user_id)),
   };
   const isLiked = currentUser ? post.likes?.some(l => l.user_id === currentUser.id) : false;
   const isReposted = currentUser ? post.reposts?.some(r => r.user_id === currentUser.id) : false;
   const following = isFollowing(post.user_id);
   const isOwnPost = currentUser?.id === post.user_id;
+  const partial = (sourcePost.reply_count ?? 0) > (sourcePost.replies?.length ?? 0);
+  const replyCount = fullReplies ? post.replies.length : Math.max((sourcePost.reply_count ?? sourcePost.replies?.length ?? 0) + savedReplies.filter(reply => !sourcePost.replies?.some(row => row.id === reply.id)).length, post.replies.length);
+
+  useEffect(() => {
+    if (!showComments || !partial || fullReplies) return;
+    let active = true;
+    api<Post>(`/api/posts/${sourcePost.id}`).then(full => { if (active) setFullReplies(full.replies ?? []); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [showComments, partial, fullReplies, sourcePost.id]);
+  // A newer reply count from the feed means there are replies we have not loaded yet.
+  useEffect(() => { setFullReplies(previous => (previous && (sourcePost.reply_count ?? 0) > previous.length ? null : previous)); }, [sourcePost.reply_count]);
   const canEdit = isOwnPost && post.post_type !== 'repost' && Date.now() - new Date(post.created_at).getTime() < 15 * 60 * 1000;
   const pinned = pinnedHere ?? !!post.pinned;
 
@@ -382,7 +395,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
               icon={MessageCircle}
               tone="lune"
               label="Replies"
-              count={post.replies?.length || 0}
+              count={replyCount}
               active={showComments}
               onClick={() => setShowComments(!showComments)}
             />
@@ -427,8 +440,8 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
           </div>
 
           {!showComments && !!post.replies?.length && (() => {
-            const count = post.replies.length;
-            const latest = post.replies[count - 1];
+            const count = replyCount;
+            const latest = post.replies[post.replies.length - 1];
             return (
               <button type="button" onClick={() => setShowComments(true)} className="mt-2 block w-full rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-left transition-colors hover:bg-white/[0.05]">
                 <span className="text-xs font-semibold text-lune-300">{isOwnPost ? `${count} ${count === 1 ? 'reply' : 'replies'} on your post` : `View ${count === 1 ? '1 reply' : `all ${count} replies`}`}</span>
@@ -440,7 +453,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
           {showComments && (
             <div className="mt-3 rounded-2xl border border-white/[0.06] glass-soft p-3 space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-white/70">{post.replies?.length ? `${post.replies.length} ${post.replies.length === 1 ? 'reply' : 'replies'}` : 'Replies'}</span>
+                <span className="font-semibold text-white/70">{replyCount ? `${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}` : 'Replies'}</span>{partial && !fullReplies && <span className="ml-2 text-white/40">Loading…</span>}
                 {!initialCommentsOpen && <Link to={`/post/${post.id}`} className="text-lune-300 hover:underline">Open post</Link>}
               </div>
               <div className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">

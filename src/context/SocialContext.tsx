@@ -61,6 +61,8 @@ export interface Post {
   quote_count?: number;
   /** A poll on this post: its options, when it closes, and every vote (one per member). */
   poll?: { options: string[]; closes_at: string; votes: { user_id: string; option: number }[] } | null;
+  /** In lists, how many replies there are (only the newest is sent; the rest load when opened). */
+  reply_count?: number;
   /** When the author last edited the text (within 15 minutes of posting). */
   edited_at?: string | null;
   /** On a profile: this is the member's pinned post. */
@@ -173,17 +175,23 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
   const loadingMoreRef = useRef(false);
   const postingUsers = useRef(new Set<string>());
   const requestNumber = useRef(0);
+  const feedVersion = useRef<{ v: string; limit: number } | null>(null);
   const busyRelations = useRef(new Set<string>());
 
   const fetchPosts = useCallback(async () => {
     const request = ++requestNumber.current;
     const limit = visibleCount.current;
     try {
-      const data = await api<{ items: Post[]; hasMore: boolean }>(`/api/posts?limit=${limit}`);
+      // Send the fingerprint of what we already show: an unchanged feed comes back as { unchanged: true }.
+      const known = feedVersion.current && feedVersion.current.limit === limit ? `&v=${feedVersion.current.v}` : '';
+      const data = await api<{ items?: Post[]; hasMore?: boolean; unchanged?: boolean; v?: string }>(`/api/posts?limit=${limit}${known}`);
       if (request !== requestNumber.current) return;
       loadedCount.current = limit;
-      setHasMore(data.hasMore);
-      setPosts(data.items);
+      if (data.v) feedVersion.current = { v: data.v, limit };
+      if (!data.unchanged) {
+        setHasMore(!!data.hasMore);
+        setPosts(data.items ?? []);
+      }
       setFeedError(null);
     } catch {
       if (request === requestNumber.current) setFeedError('The public feed could not be refreshed. Your loaded posts are still available. Please retry.');
