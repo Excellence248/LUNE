@@ -6,6 +6,7 @@ import { MessageCircle, Repeat2, Heart, Coins, SendHorizontal, MoreHorizontal, T
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import CreatePost from './CreatePost';
 import { PollView, QuoteCard } from './PostExtras';
+import MentionSuggestions from './MentionSuggestions';
 import ImageGrid from './ImageGrid';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -127,6 +128,9 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
   // Which reply the box is answering (null: the post itself), and likes on replies changed here.
   const [replyTarget, setReplyTarget] = useState<Reply | null>(null);
   const [replyLikes, setReplyLikes] = useState<Record<string, { active: boolean; count: number }>>({});
+  const [replySort, setReplySort] = useState<'top' | 'newest'>('top');
+  const [shownThreads, setShownThreads] = useState(5);
+  const [caret, setCaret] = useState(0);
   const replyBox = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
 
@@ -239,8 +243,13 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
       for (let hops = 0; current.parent_id && byId.has(current.parent_id) && hops < 50; hops++) current = byId.get(current.parent_id) as Reply;
       return current.id;
     };
+    const likesOf = (reply: Reply) => replyLikes[reply.id]?.count ?? reply.likes?.length ?? 0;
     const tops = list.filter(reply => !reply.parent_id || !byId.has(reply.parent_id));
-    return tops.flatMap(top => [{ reply: top, nested: false }, ...list.filter(reply => reply.id !== top.id && rootOf(reply) === top.id).map(reply => ({ reply, nested: true }))]);
+    // Top: most liked first (then oldest); Newest: most recent first. Answers stay under their reply, in order.
+    const ordered = [...tops].sort((a, b) => replySort === 'top'
+      ? likesOf(b) - likesOf(a) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      : new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    return ordered.map(top => [{ reply: top, nested: false }, ...list.filter(reply => reply.id !== top.id && rootOf(reply) === top.id).map(reply => ({ reply, nested: true }))]);
   })();
 
   const navigateToProfile = (username?: string) => {
@@ -453,12 +462,22 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
           {showComments && (
             <div className="mt-3 rounded-2xl border border-white/[0.06] glass-soft p-3 space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-white/70">{replyCount ? `${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}` : 'Replies'}</span>{partial && !fullReplies && <span className="ml-2 text-white/40">Loading…</span>}
-                {!initialCommentsOpen && <Link to={`/post/${post.id}`} className="text-lune-300 hover:underline">Open post</Link>}
+                <span className="font-semibold text-white/70">{replyCount ? `${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}` : 'Replies'}{partial && !fullReplies && <span className="ml-2 font-normal text-white/40">Loading…</span>}</span>
+                <span className="flex items-center gap-3">
+                  {threaded.length > 1 && (
+                    <span className="flex rounded-full border border-white/10 p-0.5" role="radiogroup" aria-label="Sort replies">
+                      {(['top', 'newest'] as const).map(option => (
+                        <button key={option} type="button" role="radio" aria-checked={replySort === option} onClick={() => setReplySort(option)}
+                          className={cn('rounded-full px-2.5 py-0.5 capitalize transition-colors', replySort === option ? 'bg-lune-500/30 text-white' : 'text-white/45 hover:text-white')}>{option}</button>
+                      ))}
+                    </span>
+                  )}
+                  {!initialCommentsOpen && <Link to={`/post/${post.id}`} className="text-lune-300 hover:underline">Open post</Link>}
+                </span>
               </div>
-              <div className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
+              <div className="space-y-3">
               {threaded.length ? (
-                threaded.map(({ reply, nested }) => {
+                (initialCommentsOpen ? threaded : threaded.slice(0, shownThreads)).flat().map(({ reply, nested }) => {
                   const liked = replyLikes[reply.id]?.active ?? !!(currentUser && reply.likes?.some(like => like.user_id === currentUser.id));
                   const likeCount = replyLikes[reply.id]?.count ?? reply.likes?.length ?? 0;
                   return (
@@ -480,6 +499,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                           {displayNameOf(reply.profiles)}
                         </button>
                         <VerifiedBadge username={reply.profiles?.username} />
+                        {reply.user_id === post.user_id && <span className="rounded-full border border-lune-400/30 bg-lune-500/15 px-1.5 py-px text-[10px] font-semibold text-lune-200">Author</span>}
                         {reply.profiles?.username && <span className="truncate text-white/30">@{reply.profiles.username}</span>}
                         <span className="text-white/30">· {shortAgo(reply.created_at)}</span>
                         {currentUser && (
@@ -503,7 +523,12 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                   );
                 })
               ) : (
-                <p className="text-xs text-white/35 px-1">No replies yet.</p>
+                <p className="text-xs text-white/35 px-1">No replies yet. Start the conversation.</p>
+              )}
+              {!initialCommentsOpen && threaded.length > shownThreads && (
+                <button type="button" onClick={() => setShownThreads(count => count + 5)} className="w-full rounded-xl border border-white/[0.06] py-2 text-xs font-semibold text-lune-300 transition-colors hover:bg-white/[0.04]">
+                  Show more replies ({threaded.slice(shownThreads).flat().length})
+                </button>
               )}
               </div>
 
@@ -515,7 +540,12 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                       <button type="button" onClick={() => setReplyTarget(null)} aria-label="Cancel replying to this reply" className="ml-auto text-white/40 hover:text-white">✕</button>
                     </p>
                   )}
-                  <div className="flex gap-2">
+                  <div className="relative flex gap-2">
+                  <MentionSuggestions text={commentInput} caret={caret} onPick={(next, at) => {
+                    setCommentInput(next);
+                    setCaret(at);
+                    requestAnimationFrame(() => { replyBox.current?.focus(); replyBox.current?.setSelectionRange(at, at); });
+                  }} />
                   <input
                     ref={replyBox}
                     type="text"
@@ -523,7 +553,8 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                     disabled={pending}
                     maxLength={1000}
                     aria-label="Write a public reply"
-                    onChange={e => setCommentInput(e.target.value)}
+                    onChange={e => { setCommentInput(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); }}
+                    onSelect={e => setCaret(e.currentTarget.selectionStart ?? 0)}
                     placeholder={replyTarget ? `Reply to @${replyTarget.profiles?.username ?? 'them'}` : 'Post your public reply'}
                     className="lune-input rounded-full px-4 py-2"
                   />
