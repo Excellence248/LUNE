@@ -58,7 +58,7 @@ const Profile = () => {
         </header>
 
         <div className="overflow-hidden rounded-3xl border border-white/10 glass-soft pb-7">
-          <ProfileHero name={displayNameOf(user)} handle={user.username} avatarUrl={user.avatar} coverUrl={user.cover} bio={user.bio} stats={stats} actions={<ProfileEditor key={user.id} />} />
+          <ProfileHero name={displayNameOf(user)} handle={user.username} avatarUrl={user.avatar} coverUrl={user.cover} bio={user.bio} stats={stats} ownProfile actions={<ProfileEditor key={user.id} />} />
         </div>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_260px]">
@@ -68,10 +68,14 @@ const Profile = () => {
                 <h2 className="mb-4 font-display text-lg font-semibold">Your activity</h2>
                 <TabsList className="h-auto gap-6 rounded-none bg-transparent p-0">
                   <TabsTrigger value="posts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Posts</TabsTrigger>
-                  <TabsTrigger value="reposts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Reposts</TabsTrigger>
+                  <TabsTrigger value="replies" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Replies</TabsTrigger>
+              <TabsTrigger value="media" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Media</TabsTrigger>
+              <TabsTrigger value="reposts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Reposts</TabsTrigger>
                 </TabsList>
               </div>
               <TabsContent value="posts" className="mt-0"><ProfileActivity key={`${user.id}-posts`} user={user} kind="posts" /></TabsContent>
+              <TabsContent value="replies" className="mt-0"><ProfileActivity key={`${user.id}-replies`} user={user} kind="replies" /></TabsContent>
+              <TabsContent value="media" className="mt-0"><ProfileActivity key={`${user.id}-media`} user={user} kind="media" /></TabsContent>
               <TabsContent value="reposts" className="mt-0"><ProfileActivity key={`${user.id}-reposts`} user={user} kind="reposts" /></TabsContent>
             </Tabs>
           </section>

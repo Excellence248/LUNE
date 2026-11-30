@@ -171,10 +171,14 @@ const PublicProfileView = ({ username }: { username: string }) => {
           <div className="border-b border-white/10 px-5 pt-5">
             <TabsList className="h-auto gap-6 rounded-none bg-transparent p-0">
               <TabsTrigger value="posts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Posts</TabsTrigger>
+              <TabsTrigger value="replies" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Replies</TabsTrigger>
+              <TabsTrigger value="media" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Media</TabsTrigger>
               <TabsTrigger value="reposts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Reposts</TabsTrigger>
             </TabsList>
           </div>
           <TabsContent value="posts" className="mt-0"><ProfileActivity key={`${profile.id}-posts`} user={activityUser} kind="posts" personal={false} /></TabsContent>
+          <TabsContent value="replies" className="mt-0"><ProfileActivity key={`${profile.id}-replies`} user={activityUser} kind="replies" personal={false} /></TabsContent>
+          <TabsContent value="media" className="mt-0"><ProfileActivity key={`${profile.id}-media`} user={activityUser} kind="media" personal={false} /></TabsContent>
           <TabsContent value="reposts" className="mt-0"><ProfileActivity key={`${profile.id}-reposts`} user={activityUser} kind="reposts" personal={false} /></TabsContent>
         </Tabs>
       </section>

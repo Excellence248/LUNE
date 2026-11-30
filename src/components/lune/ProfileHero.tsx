@@ -1,4 +1,5 @@
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
+import LevelBadge from '@/components/lune/LevelBadge';
 import React, { useEffect, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import type { ProfileStats } from '@/context/SocialContext';
@@ -23,10 +24,12 @@ interface ProfileHeroProps {
   actions?: React.ReactNode;
   footnote?: React.ReactNode;
   stats?: ProfileStats | null;
+  /** On your own profile the level badge links to your rewards. */
+  ownProfile?: boolean;
 }
 
 /** Cover + identity block shared by the own-profile and public-profile pages. */
-const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions, footnote, stats }: ProfileHeroProps) => {
+const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions, footnote, stats, ownProfile = false }: ProfileHeroProps) => {
   const [coverFailed, setCoverFailed] = useState(false);
   useEffect(() => { setCoverFailed(false); }, [coverUrl]);
   const cover = coverUrl && !coverFailed ? coverUrl : '';
@@ -63,6 +66,7 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
           {handle && <p className="break-all text-white/40 text-sm">@{handle}</p>}
           {subtitle && <p className="break-all text-white/40 text-sm font-mono">{subtitle}</p>}
         </div>
+        {handle && <LevelBadge username={handle} own={ownProfile} />}
         {bio !== undefined && (
           <p className="selectable whitespace-pre-wrap break-words text-white/75 leading-relaxed max-w-2xl">
             {bio || <span className="text-white/35 italic">No bio yet.</span>}

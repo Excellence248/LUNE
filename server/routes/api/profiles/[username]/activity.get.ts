@@ -3,13 +3,34 @@ import { HTTPError, getQuery, getRouterParam } from 'nitro/h3';
 import { sql } from '../../../../utils/db';
 import { withFeedFeatures } from '../../../../utils/feed';
 
-// A member's posts (?kind=posts) or the posts they reposted (?kind=reposts), newest first. ?limit= up to 200.
+// A member's posts (?kind=posts), the posts they reposted (?kind=reposts), their posts with pictures
+// (?kind=media), or their replies with the post each one answers (?kind=replies), newest first.
+// ?limit= up to 200.
 export default defineHandler(async (event) => {
   const username = getRouterParam(event, 'username', { decode: true }) ?? '';
   const query = getQuery(event) as Record<string, string | undefined>;
   const limit = Math.min(Math.max(Number(query.limit) || 30, 1), 200);
   const [profile] = await sql`select id from public.profiles where lower(username) = lower(${username})`;
   if (!profile) throw new HTTPError('Profile not found', { status: 404 });
+  event.res.headers.set('Cache-Control', 'no-store');
+
+  if (query.kind === 'replies') {
+    const replies = await sql`
+      select public.reply_json(r) as reply,
+        jsonb_build_object('id', po.id, 'content', left(po.content, 160), 'author', (select a.username from public.profiles a where a.id = po.user_id)) as post
+      from public.replies r join public.posts po on po.id = r.post_id
+      where r.user_id = ${profile.id}
+      order by r.created_at desc, r.id desc limit ${limit + 1}`;
+    return { items: replies.slice(0, limit), hasMore: replies.length > limit };
+  }
+  if (query.kind === 'media') {
+    const media = await withFeedFeatures(features => sql.query(
+      `select public.post_json(po) as post from public.posts po
+       where po.user_id = $1 and (coalesce(po.image_url, '') <> '' ${features.images ? "or cardinality(po.image_urls) > 0" : ''})
+       order by po.created_at desc, po.id desc limit $2`, [profile.id, limit + 1]));
+    return { items: media.slice(0, limit).map(row => row.post), hasMore: media.length > limit };
+  }
+
   const rows = query.kind === 'reposts'
     ? await sql`
         select public.post_json(po) as post from public.reposts r join public.posts po on po.id = r.post_id
