@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Loader2, Search as SearchIcon } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
 import FeedCard from '@/components/lune/FeedCard';
+import TrendingTags from '@/components/lune/TrendingTags';
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
 import { EmptyState } from '@/components/lune/Brand';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -72,6 +73,7 @@ const Search = () => {
         {loading && <RowListSkeleton count={5} label="Searching" />}
         {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-200">{error}</p>}
         {!q && <div className="lune-card"><EmptyState icon={SearchIcon} title="Search Lune">Find people, posts and communities. Try a name, a topic, or a #hashtag.</EmptyState></div>}
+        {!q && <TrendingTags className="mt-4" />}
         {empty && <div className="lune-card"><EmptyState icon={SearchIcon} title={`Nothing found for “${q}”`}>Check the spelling, or try a shorter word.</EmptyState></div>}
 
         {!loading && !error && (

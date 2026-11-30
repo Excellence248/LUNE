@@ -3,11 +3,13 @@ import { ArrowUpRight, Radio } from 'lucide-react';
 import { useTokenData } from '@/hooks/useTokenData';
 import { cn, changeClass } from '@/lib/utils';
 import { LuneMark } from './Brand';
+import TrendingTags from './TrendingTags';
 
 const TrendingSidebar = () => {
   const { tokens, loading, error, updatedAt } = useTokenData();
   return (
     <aside className="w-80 shrink-0 hidden xl:block py-6 space-y-4 sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto no-scrollbar">
+      <TrendingTags />
       <section className="lune-card lune-tilt p-5" data-tilt="4">
         <div className="flex items-center justify-between mb-1">
           <h2 className="font-display font-bold">Market quotes</h2>
