@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -19,9 +20,21 @@ export const Lightbox = ({ images, start, onClose }: { images: string[]; start: 
     return () => { window.removeEventListener('keydown', onKey); document.documentElement.style.overflow = overflow; };
   }, [onClose, step]);
 
-  return (
-    <div role="dialog" aria-modal="true" aria-label="Pictures" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-sm" onClick={onClose}>
-      <img src={images[index]} alt={`Picture ${index + 1} of ${images.length}`} className="max-h-[88vh] max-w-[94vw] rounded-lg object-contain" onClick={event => event.stopPropagation()} />
+  // Swipe left/right to move between pictures on a phone.
+  const swipe = useRef<number | null>(null);
+  const onTouchStart = (event: React.TouchEvent) => { swipe.current = event.touches[0].clientX; };
+  const onTouchEnd = (event: React.TouchEvent) => {
+    if (swipe.current === null || images.length < 2) return;
+    const dx = event.changedTouches[0].clientX - swipe.current;
+    swipe.current = null;
+    if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+  };
+
+  // Drawn straight into the page body: inside a post, the glass card's blur (and the page's fade-in)
+  // would otherwise trap a full-screen layer and clip it to the card.
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Pictures" className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 backdrop-blur-sm" onClick={onClose} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <img src={images[index]} alt={`Picture ${index + 1} of ${images.length}`} className="max-h-[88vh] max-w-[94vw] select-none rounded-lg object-contain" draggable={false} onClick={event => event.stopPropagation()} />
       <button type="button" aria-label="Close" onClick={onClose} className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"><X size={20} /></button>
       {images.length > 1 && (
         <>
@@ -30,7 +43,8 @@ export const Lightbox = ({ images, start, onClose }: { images: string[]; start: 
           <span className="absolute bottom-5 rounded-full bg-black/60 px-3 py-1 text-xs tabular-nums text-white/80">{index + 1} / {images.length}</span>
         </>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 };
 

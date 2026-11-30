@@ -70,6 +70,7 @@ export const PushSetting = () => {
     else showError('Notifications could not be turned on. Check your browser’s permission for this site.');
   };
   const note = {
+    checking: 'Checking whether this device can get notifications…',
     unsupported: isIos() && !installed() ? 'On iPhone and iPad, add Lune to your Home Screen first (Share, then Add to Home Screen), then open it from there to turn this on.' : 'This browser can’t show notifications.',
     unavailable: 'Notifications are not set up on the server yet.',
     blocked: 'Notifications are blocked for this site. Allow them in your browser’s site settings, then come back.',
@@ -89,7 +90,7 @@ export const PushSetting = () => {
         <button onClick={() => void toggle()} disabled={busy} className={state === 'on' ? 'h-9 shrink-0 rounded-full border border-white/15 px-4 text-sm text-white/70 hover:text-white' : 'lune-btn h-9 shrink-0 px-5 text-sm'}>{busy ? '…' : state === 'on' ? 'Turn off' : 'Turn on'}</button>
       )}
     </div>
-    {user && state !== 'unsupported' && state !== 'unavailable' && <PushKinds />}
+    {user && state !== 'unsupported' && state !== 'unavailable' && state !== 'checking' && <PushKinds />}
     </div>
   );
 };

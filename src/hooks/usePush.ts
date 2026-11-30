@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useWallet } from '@/context/WalletContext';
 
-export type PushState = 'unsupported' | 'unavailable' | 'blocked' | 'off' | 'on';
+export type PushState = 'checking' | 'unsupported' | 'unavailable' | 'blocked' | 'off' | 'on';
+
+// What we last learned, shared by every page: opening a new page starts from it instead of from
+// "checking", so the banner doesn't flash on and off.
+let known: PushState | null = null;
 
 const toKey = (base64: string) => {
   const padded = (base64 + '='.repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
@@ -22,7 +26,8 @@ export const registerServiceWorker = () => {
 export const usePush = () => {
   const { user } = useWallet();
   const userId = user?.id;
-  const [state, setState] = useState<PushState>(supported() ? 'off' : 'unsupported');
+  const [state, setStateRaw] = useState<PushState>(() => (supported() ? known ?? 'checking' : 'unsupported'));
+  const setState = useCallback((next: PushState) => { known = next; setStateRaw(next); }, []);
   const [busy, setBusy] = useState(false);
 
   const current = useCallback(async () => {
@@ -47,7 +52,7 @@ export const usePush = () => {
       } else setState('off');
     })();
     return () => { active = false; };
-  }, [userId, current]);
+  }, [userId, current, setState]);
 
   const enable = useCallback(async () => {
     if (!supported() || busy) return false;
@@ -65,7 +70,7 @@ export const usePush = () => {
       setState('off');
       return false;
     } finally { setBusy(false); }
-  }, [busy, current]);
+  }, [busy, current, setState]);
 
   const disable = useCallback(async () => {
     if (!supported() || busy) return;
@@ -78,7 +83,7 @@ export const usePush = () => {
       }
       setState('off');
     } finally { setBusy(false); }
-  }, [busy, current]);
+  }, [busy, current, setState]);
 
   return { state, busy, enable, disable };
 };
