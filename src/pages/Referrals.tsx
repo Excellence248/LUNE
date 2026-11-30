@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RowListSkeleton } from '@/components/lune/Skeletons';
 import { Link } from 'react-router-dom';
 import { Check, Copy, Loader2, Share2, UserPlus } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
@@ -71,7 +72,7 @@ const Referrals = () => {
         </div>
 
         <h2 className="mb-3 font-display text-lg font-semibold">Friends you invited</h2>
-        {!items && <div role="status" className="flex items-center justify-center gap-2 py-10 text-white/50"><Loader2 className="h-5 w-5 animate-spin" />Loading…</div>}
+        {!items && <RowListSkeleton count={3} label="Loading friends you invited" />}
         {items && !available && <p className="text-sm text-white/45">Invites are being set up. Your link will start counting soon.</p>}
         {items && available && items.length === 0 && <div className="lune-card"><EmptyState icon={UserPlus} title="No one yet">When a friend signs up with your link, they’ll show up here.</EmptyState></div>}
         {items && items.length > 0 && (

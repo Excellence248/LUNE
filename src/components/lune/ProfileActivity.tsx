@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PostListSkeleton } from './Skeletons';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/lune/Brand';
@@ -52,7 +53,7 @@ const ProfileActivity = ({ user, kind, personal = true }: ProfileActivityProps) 
           }} />
         ))}
       </div>
-      {loading && <div role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-white/50"><Loader2 className="h-4 w-4 animate-spin" /> Loading activity…</div>}
+      {loading && <PostListSkeleton count={2} label="Loading activity" />}
       {error && <div className="space-y-3 p-6 text-center"><p role="alert" className="text-sm text-red-200">{error}</p><Button variant="outline" onClick={() => setRetry(previous => previous + 1)}>Try again</Button></div>}
       {!loading && !error && posts.length === 0 && (
         <EmptyState title={kind === 'posts' ? personal ? 'Your story starts here' : 'No posts yet' : 'No reposts yet'}>

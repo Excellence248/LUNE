@@ -7,6 +7,7 @@ import TrendingSidebar from '@/components/lune/TrendingSidebar';
 import { EmptyState } from '@/components/lune/Brand';
 import GettingStarted from '@/components/lune/GettingStarted';
 import WelcomeBurst from '@/components/lune/WelcomeBurst';
+import PullToRefresh from '@/components/lune/PullToRefresh';
 import { RefreshCw, Info, AlertTriangle } from 'lucide-react';
 import { useSocial } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
@@ -54,6 +55,7 @@ const Index = () => {
   return (
     <Layout noPadding className="flex justify-center gap-8 xl:px-8">
       <WelcomeBurst />
+      <PullToRefresh onRefresh={refreshFeed} />
       <div className="flex-1 w-full max-w-2xl min-w-0 lg:border-x border-white/[0.06] bg-background/40">
         <div className="sticky top-16 lg:top-[72px] z-30 px-4 md:px-6 h-14 flex items-center justify-between border-b border-white/[0.06] bg-[hsl(260_40%_3%/0.75)] backdrop-blur-2xl">
           <div className="flex items-center gap-3">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RowListSkeleton } from '@/components/lune/Skeletons';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Loader2, Search as SearchIcon } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
@@ -68,7 +69,7 @@ const Search = () => {
           ))}
         </div>
 
-        {loading && <div role="status" className="flex items-center justify-center gap-2 py-16 text-white/50"><Loader2 className="h-5 w-5 animate-spin" />Searching…</div>}
+        {loading && <RowListSkeleton count={5} label="Searching" />}
         {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-200">{error}</p>}
         {!q && <div className="lune-card"><EmptyState icon={SearchIcon} title="Search Lune">Find people, posts and communities. Try a name, a topic, or a #hashtag.</EmptyState></div>}
         {empty && <div className="lune-card"><EmptyState icon={SearchIcon} title={`Nothing found for “${q}”`}>Check the spelling, or try a shorter word.</EmptyState></div>}

@@ -1,4 +1,5 @@
 import { displayNameOf } from '@/lib/names';
+import { RowListSkeleton } from '@/components/lune/Skeletons';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, CheckCheck, Heart, Loader2, MessageSquare, RefreshCw, Repeat2, UserPlus } from 'lucide-react';
@@ -6,6 +7,7 @@ import { motion } from 'framer-motion';
 import { formatDistanceToNow } from 'date-fns';
 import Layout from '@/components/lune/Layout';
 import { PageHeader, EmptyState } from '@/components/lune/Brand';
+import PullToRefresh from '@/components/lune/PullToRefresh';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useSocial } from '@/context/SocialContext';
@@ -56,6 +58,7 @@ const NotificationList = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-white/45" aria-live="polite">{notificationsReady ? `${unreadCount} unread` : 'Loading your activity…'}</p>
         <div className="flex items-center gap-2">
+          <PullToRefresh onRefresh={refreshNotifications} />
           <Button variant="ghost" size="icon" disabled={notificationsLoading} aria-label="Refresh notifications" onClick={() => void refreshNotifications()}><RefreshCw size={17} className={notificationsLoading ? 'animate-spin' : ''} /></Button>
           <Button variant="outline" disabled={!notificationsReady || !unreadCount || markingNotificationsRead} onClick={markAll} className="rounded-full border-white/10">
             {markingNotificationsRead ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCheck className="mr-2 h-4 w-4" />}{markingNotificationsRead ? 'Marking…' : 'Mark all read'}
@@ -84,7 +87,7 @@ const NotificationList = () => {
             );
           })}
         </div>
-      ) : notificationsLoading ? <div role="status" className="flex items-center justify-center gap-2 py-16 text-white/50"><Loader2 className="h-5 w-5 animate-spin" /> Loading notifications…</div> : <div className="lune-card"><EmptyState moon={!notificationsError} icon={Bell} title={notificationsError ? 'Activity unavailable' : 'All quiet'}>{notificationsError ? 'Retry loading your activity using the button above.' : 'No notifications yet. Interactions with your posts will show up here.'}</EmptyState></div>}
+      ) : notificationsLoading ? <RowListSkeleton count={6} label="Loading notifications" /> : <div className="lune-card"><EmptyState moon={!notificationsError} icon={Bell} title={notificationsError ? 'Activity unavailable' : 'All quiet'}>{notificationsError ? 'Retry loading your activity using the button above.' : 'No notifications yet. Interactions with your posts will show up here.'}</EmptyState></div>}
       {notificationsHasMore && <div className="text-center"><Button variant="outline" disabled={notificationsLoadingMore || notificationsLoading} onClick={() => void loadMoreNotifications()}>{notificationsLoadingMore ? 'Loading…' : 'Load older notifications'}</Button></div>}
     </div>
   );

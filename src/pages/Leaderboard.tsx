@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RowListSkeleton } from '@/components/lune/Skeletons';
 import { Link } from 'react-router-dom';
 import { Crown, Loader2, Trophy } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
@@ -76,7 +77,7 @@ const Leaderboard = () => {
         )}
 
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
-        {!board && !error && <div role="status" className="flex items-center justify-center gap-2 py-16 text-white/50"><Loader2 className="h-5 w-5 animate-spin" />Loading…</div>}
+        {!board && !error && <RowListSkeleton count={8} label="Loading the leaderboard" />}
         {board && !board.items.length && <div className="lune-card"><EmptyState icon={Trophy} title="No points yet this period">Be the first: share a post or reply to someone.</EmptyState></div>}
 
         {top.length > 0 && (

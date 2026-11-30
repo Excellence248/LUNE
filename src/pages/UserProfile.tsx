@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { HeaderSkeleton, PostListSkeleton } from '@/components/lune/Skeletons';
 import { Link, useParams } from 'react-router-dom';
 import { Ban, Flag, Loader2, MessageCircle, MoreHorizontal, UserMinus, UserPlus, UserX } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
@@ -73,7 +74,7 @@ const PublicProfileView = ({ username }: { username: string }) => {
   };
 
   if (loading) {
-    return <Layout><div role="status" className="flex min-h-[60vh] items-center justify-center gap-3 text-white/50"><Loader2 className="h-6 w-6 animate-spin text-lune-400" /> Loading profile…</div></Layout>;
+    return <Layout><div className="mx-auto max-w-2xl space-y-4"><HeaderSkeleton /><PostListSkeleton count={2} /></div></Layout>;
   }
 
   if (!profile) {

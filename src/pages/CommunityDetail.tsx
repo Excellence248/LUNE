@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { HeaderSkeleton, PostListSkeleton } from '@/components/lune/Skeletons';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, Pencil, Trash2, Users, X } from 'lucide-react';
 import EditCommunity from '@/components/lune/EditCommunity';
@@ -91,7 +92,7 @@ const CommunityView = ({ slug }: { slug: string }) => {
     run: async () => { await api(`/api/communities/${slug}/members/${member.id}`, { method: 'DELETE' }); await loadAll(); },
   });
 
-  if (loading) return <Layout><div role="status" className="flex items-center justify-center gap-2 py-24 text-white/50"><Loader2 className="h-5 w-5 animate-spin" />Loading community…</div></Layout>;
+  if (loading) return <Layout><div className="mx-auto max-w-2xl space-y-4"><HeaderSkeleton label="Loading community" /><div className="overflow-hidden rounded-3xl border border-white/10 glass-soft"><PostListSkeleton /></div></div></Layout>;
   if (!community) {
     return (
       <Layout>

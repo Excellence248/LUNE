@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CardGridSkeleton } from '@/components/lune/Skeletons';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2, Plus, Search, Users, ImagePlus } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
 import UnavailableFeature from '@/components/lune/UnavailableFeature';
+import PullToRefresh from '@/components/lune/PullToRefresh';
 import { EmptyState, PageHeader } from '@/components/lune/Brand';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -150,6 +152,7 @@ const Communities = () => {
 
   return (
     <Layout>
+      <PullToRefresh onRefresh={() => load({ active: true })} />
       <PageHeader
         eyebrow="Communities"
         icon={Users}
@@ -172,7 +175,7 @@ const Communities = () => {
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
       {loading && !items.length ? (
-        <div role="status" className="flex items-center justify-center gap-2 py-16 text-white/50"><Loader2 className="h-5 w-5 animate-spin" />Loading communities…</div>
+        <CardGridSkeleton />
       ) : items.length ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{items.map(community => <CommunityCard key={community.id} community={community} />)}</div>
       ) : !error && (

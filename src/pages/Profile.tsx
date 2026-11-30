@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { HeaderSkeleton, PostListSkeleton } from '@/components/lune/Skeletons';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Loader2, UserRound, Wallet } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
@@ -28,7 +29,7 @@ const Profile = () => {
   }, [username, followingCount, posts, getProfileByUsername]);
 
   if (loading) {
-    return <Layout><div role="status" className="flex items-center justify-center gap-3 py-20 text-white/50"><Loader2 className="h-5 w-5 animate-spin" /> Loading your profile…</div></Layout>;
+    return <Layout><div className="mx-auto max-w-2xl space-y-4"><HeaderSkeleton label="Loading your profile" /><PostListSkeleton count={2} /></div></Layout>;
   }
 
   if (!user) {
