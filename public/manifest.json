@@ -1,11 +1,15 @@
 {
-  "name": "Lune Protocol",
+  "id": "/",
+  "name": "Lune",
   "short_name": "Lune",
-  "description": "Decentralized Social Finance on Solana",
+  "description": "The social space for the Solana community: posts, chat, communities, spaces and tips.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#07050c",
   "theme_color": "#07050c",
+  "categories": ["social", "finance"],
   "icons": [
     {
       "src": "/lune-mascot.jpg",
@@ -18,5 +22,10 @@
       "sizes": "64x64 32x32 24x24 16x16",
       "type": "image/x-icon"
     }
+  ],
+  "shortcuts": [
+    { "name": "Messages", "url": "/messages" },
+    { "name": "Communities", "url": "/communities" },
+    { "name": "Activity", "url": "/notifications" }
   ]
 }

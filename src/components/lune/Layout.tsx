@@ -1,6 +1,7 @@
 import React from 'react';
 import { PushBanner } from './PushControl';
 import SpaceMiniPlayer from './SpaceMiniPlayer';
+import InstallBanner from './InstallBanner';
 import { useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
@@ -26,6 +27,7 @@ const Layout = ({ children, className, noPadding = false }: LayoutProps) => {
         <TopBar />
         {/* Outside the page body, so a page that lays itself out in columns is never squeezed by it. */}
         <PushBanner />
+        <InstallBanner />
         <div key={pageKey} className={cn('lune-page-enter flex-1 w-full max-w-[1680px] mx-auto', !noPadding && 'px-4 py-6 md:px-10 md:py-10', className)}>
           <Repost />
           {children}
