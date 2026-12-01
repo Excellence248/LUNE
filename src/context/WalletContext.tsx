@@ -7,6 +7,8 @@ import { useSession } from '@/context/SessionContext';
 interface WalletContextType extends ReturnType<typeof useSession> {
   connecting: boolean;
   connectWallet: (name: WalletName) => Promise<void>;
+  /** Links a wallet to the signed-in email account (to receive tips); null unlinks it. */
+  linkWallet: (name: WalletName | null) => Promise<void>;
   disconnect: () => Promise<void>;
 }
 
@@ -73,6 +75,33 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // Same one-time signed message as wallet sign-in, but it attaches the wallet to this account instead.
+  const linkWallet = async (name: WalletName | null) => {
+    if (connectionInProgress.current) return;
+    connectionInProgress.current = true;
+    setConnecting(true);
+    try {
+      if (!name) {
+        await api('/api/me/wallet-link', { method: 'POST', body: { action: 'unlink' } });
+      } else {
+        const wallet = getSolanaWallet(name);
+        if (!wallet) throw new Error(`${name} was not detected. Use a browser with the wallet extension installed or the wallet’s in-app browser.`);
+        await wallet.connect();
+        if (!wallet.publicKey) throw new Error('The wallet did not return a public key.');
+        const address = wallet.publicKey.toBase58();
+        const { nonce, message } = await api<{ nonce: string; message: string }>('/api/wallet/nonce', { method: 'POST', body: { address } });
+        const signed = await wallet.signMessage(new TextEncoder().encode(message), 'utf8');
+        const signature = signed instanceof Uint8Array ? signed : signed.signature;
+        if (wallet.publicKey?.toBase58() !== address) throw new Error('The selected wallet changed. Please try again.');
+        await api('/api/me/wallet-link', { method: 'POST', body: { action: 'link', address, nonce, signature: toBase64(signature) } });
+      }
+      await account.refreshProfile();
+    } finally {
+      connectionInProgress.current = false;
+      setConnecting(false);
+    }
+  };
+
   const disconnect = async () => {
     await account.signOut();
     const wallet = provider;
@@ -81,7 +110,7 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
     if (wallet) await wallet.disconnect();
   };
 
-  return <WalletContext.Provider value={{ ...account, authError: walletError || account.authError, connecting, connectWallet, disconnect }}>{children}</WalletContext.Provider>;
+  return <WalletContext.Provider value={{ ...account, authError: walletError || account.authError, connecting, connectWallet, linkWallet, disconnect }}>{children}</WalletContext.Provider>;
 };
 
 export const useWallet = () => {

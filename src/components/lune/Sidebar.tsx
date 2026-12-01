@@ -52,6 +52,7 @@ export const navSections = [
   {
     title: 'Earn',
     items: [
+      { icon: Wallet, label: 'Wallet', path: '/wallet' },
       { icon: Trophy, label: 'Leaderboard', path: '/leaderboard' },
       { icon: Gift, label: 'Rewards', path: '/rewards' },
       { icon: UserPlus, label: 'Invite friends', path: '/referrals' },
@@ -68,7 +69,6 @@ export const navSections = [
 
 /** Pages still being built. They sit in a folded "Coming soon" list so nobody lands on one by surprise. */
 export const comingSoon = [
-  { icon: Wallet, label: 'Wallet', path: '/wallet' },
   { icon: PlayCircle, label: 'Demo Trade', path: '/demo-trade' },
   { icon: Rocket, label: 'Launchpad', path: '/launchpad' },
   { icon: ShieldAlert, label: 'Degen Tools', path: '/degen-tools' },
