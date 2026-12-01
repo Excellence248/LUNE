@@ -90,7 +90,7 @@ const BottomNav = () => {
                   className={cn('transition-colors', isActive ? 'text-lune-300' : 'text-white/45')}
                 />
                 {item.path === '/messages' && unreadMessages > 0 && (
-                  <span aria-label={unreadMessages + ' unread'} className='absolute -top-1.5 -right-2.5 min-w-[1rem] rounded-full bg-lune-500 px-1 text-center text-[10px] font-semibold leading-4 text-white'>{unreadMessages > 99 ? '99+' : unreadMessages}</span>
+                  <span aria-label={unreadMessages + ' unread'} className='absolute -top-1.5 -right-2.5 min-w-[1rem] rounded-full bg-lune-500 px-1 text-center text-[10px] font-semibold leading-4 text-snow'>{unreadMessages > 99 ? '99+' : unreadMessages}</span>
                 )}
                 {item.path === '/notifications' && unreadCount > 0 && (
                   <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-lune-400 ring-2 ring-[hsl(260_35%_7%)]" />

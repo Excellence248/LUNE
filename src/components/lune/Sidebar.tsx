@@ -118,7 +118,7 @@ const NavLink = ({
       className={cn('transition-colors', active ? 'text-lune-300' : 'group-hover:text-lune-300')}
     />
     <span className={cn(active ? 'font-semibold' : 'font-medium')}>{label}</span>
-    {!!badge && <span aria-label={`${badge} unread`} className="ml-auto min-w-[1.25rem] rounded-full bg-lune-500 px-1.5 text-center text-[11px] font-semibold leading-5 text-white">{badge > 99 ? '99+' : badge}</span>}
+    {!!badge && <span aria-label={`${badge} unread`} className="ml-auto min-w-[1.25rem] rounded-full bg-lune-500 px-1.5 text-center text-[11px] font-semibold leading-5 text-snow">{badge > 99 ? '99+' : badge}</span>}
   </Link>
 );
 

@@ -43,7 +43,7 @@ const useRingtone = (active: boolean) => {
 const Person = ({ peer, size }: { peer: { username: string; display_name: string; avatar_url: string }; size: string }) => (
   <Avatar className={cn(size, 'ring-2 ring-white/15')}>
     <AvatarImage src={peer.avatar_url} className="object-cover" />
-    <AvatarFallback className="bg-gradient-to-br from-lune-500 to-lune-800 font-display text-3xl font-bold text-white">{displayNameOf(peer)[0]?.toUpperCase() || 'U'}</AvatarFallback>
+    <AvatarFallback className="bg-gradient-to-br from-lune-500 to-lune-800 font-display text-3xl font-bold text-snow">{displayNameOf(peer)[0]?.toUpperCase() || 'U'}</AvatarFallback>
   </Avatar>
 );
 
@@ -100,8 +100,8 @@ const CallOverlay = () => {
             <p className="truncate font-semibold">{name}</p>
             <p className="truncate text-sm text-white/55">Incoming {video ? 'video' : 'voice'} call…</p>
           </div>
-          <button type="button" onClick={() => void decline()} disabled={busy} aria-label="Decline call" className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500 text-white transition-colors hover:bg-red-600 disabled:opacity-50"><PhoneOff size={20} /></button>
-          <button type="button" onClick={() => void accept()} disabled={busy} aria-label="Accept call" className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-white transition-colors hover:bg-emerald-600 disabled:opacity-50">{video ? <Video size={20} /> : <Phone size={20} />}</button>
+          <button type="button" onClick={() => void decline()} disabled={busy} aria-label="Decline call" className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500 text-snow transition-colors hover:bg-red-600 disabled:opacity-50"><PhoneOff size={20} /></button>
+          <button type="button" onClick={() => void accept()} disabled={busy} aria-label="Accept call" className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-snow transition-colors hover:bg-emerald-600 disabled:opacity-50">{video ? <Video size={20} /> : <Phone size={20} />}</button>
         </div>
       </div>
     );
@@ -119,7 +119,7 @@ const CallOverlay = () => {
   const showRemoteVideo = video && connection === 'connected';
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`${video ? 'Video' : 'Voice'} call with ${name}`} className="fixed inset-0 z-[100] flex flex-col bg-[#07040f] text-white">
+    <div role="dialog" aria-modal="true" aria-label={`${video ? 'Video' : 'Voice'} call with ${name}`} className="fixed inset-0 z-[100] flex flex-col lune-dark bg-[#07040f] text-snow">
       {video && <video ref={remoteVideo} autoPlay playsInline className={cn('absolute inset-0 h-full w-full object-cover', !showRemoteVideo && 'invisible')} />}
       {!video && <audio ref={remoteAudio} autoPlay />}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/70" />

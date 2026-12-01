@@ -1,5 +1,8 @@
 import type { Config } from "tailwindcss";
 
+// A colour that reads a CSS variable holding "R G B", so opacity modifiers (text-white/70) keep working.
+const v = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
   darkMode: ["class"],
   content: [
@@ -24,19 +27,21 @@ export default {
         mono: ["'JetBrains Mono'", "ui-monospace", "monospace"],
       },
       colors: {
+        // "white" is the app's ink: opaque white in dark mode, deep violet in light mode, so every text-white/70,
+        // border-white/10 and bg-white/5 already in the app flips with the theme. "snow" is always white (for text
+        // on coloured buttons and photo overlays). The shades below also come from CSS variables (see globals.css).
+        white: v('ink'),
+        snow: '#ffffff',
         lune: {
-          50: "#f7f2ff",
-          100: "#ede3ff",
-          200: "#dcc8ff",
-          300: "#c4a0ff",
-          400: "#a974ff",
-          500: "#9147f5",
-          600: "#7c2fe0",
-          700: "#6522b8",
-          800: "#4a1a85",
-          900: "#2b1150",
-          950: "#12071f",
+          50: v('lune-50'), 100: v('lune-100'), 200: v('lune-200'), 300: v('lune-300'), 400: v('lune-400'),
+          500: v('lune-500'), 600: v('lune-600'), 700: v('lune-700'), 800: v('lune-800'), 900: v('lune-900'), 950: v('lune-950'),
         },
+        red: { 200: v('red-200'), 300: v('red-300'), 400: v('red-400') },
+        amber: { 100: v('amber-100'), 200: v('amber-200'), 300: v('amber-300'), 400: v('amber-400') },
+        emerald: { 300: v('emerald-300'), 400: v('emerald-400') },
+        sky: { 200: v('sky-200'), 300: v('sky-300'), 400: v('sky-400') },
+        pink: { 400: v('pink-400') },
+        slate: { 300: v('slate-300') },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

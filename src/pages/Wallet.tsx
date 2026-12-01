@@ -109,7 +109,7 @@ const Wallet = () => {
         {!data && !error && <SummarySkeleton label="Loading your wallet" />}
 
         {data && !data.address && (
-          <div className="mb-6 rounded-3xl border border-lune-400/25 bg-gradient-to-br from-lune-600/25 via-lune-900/40 to-black/30 p-6">
+          <div className="mb-6 rounded-3xl border border-lune-400/25 bg-gradient-to-br from-lune-600/25 via-lune-900/40 to-lune-950/30 p-6">
             <p className="font-display text-xl font-bold text-white">Link a Solana wallet</p>
             <p className="mt-1 mb-4 text-sm text-white/60">Link Phantom or Solflare to receive USDC tips on your posts and see your balance here. Your wallet signs a one-time message. It isn’t a payment and costs nothing.</p>
             <LinkButtons busy={connecting} onLink={name => void link(name)} />
@@ -118,13 +118,13 @@ const Wallet = () => {
         )}
 
         {data?.address && (
-          <div className="mb-6 overflow-hidden rounded-3xl border border-lune-400/25 bg-gradient-to-br from-lune-600/30 via-lune-900/40 to-black/30 p-6">
+          <div className="mb-6 overflow-hidden rounded-3xl border border-lune-400/25 bg-gradient-to-br from-lune-600/30 via-lune-900/40 to-lune-950/30 p-6">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-lune-200/80">USDC balance</p>
             <p className="font-display text-4xl font-bold text-white tabular-nums">{data.usdc === null ? '—' : `$${usd(data.usdc)}`}</p>
             <p className="mt-1 text-sm text-white/60 tabular-nums">{data.sol === null ? 'SOL balance unavailable right now' : `${sol(data.sol)} SOL`}</p>
             {data.sol !== null && data.sol < 0.002 && <p className="mt-2 text-xs text-amber-200/80">You need a little SOL (about 0.002) to pay network fees when you send tips.</p>}
             <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
-              <span className="rounded-full bg-black/30 px-3 py-1.5 font-mono text-white/80">{short(data.address)}</span>
+              <span className="rounded-full bg-white/[0.07] px-3 py-1.5 font-mono text-white/80">{short(data.address)}</span>
               <button type="button" onClick={() => void copy(data.address!)} aria-label="Copy wallet address" className="flex h-9 w-9 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"><Copy size={15} /></button>
               <a href={solscan('account', data.address)} target="_blank" rel="noopener noreferrer" aria-label="View on Solscan" className="flex h-9 w-9 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"><ExternalLink size={15} /></a>
               {canChange && (

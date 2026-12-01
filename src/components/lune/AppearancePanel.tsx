@@ -1,10 +1,17 @@
 import { useRef, useState } from 'react';
-import { Check, ImagePlus, Loader2, RotateCcw } from 'lucide-react';
+import { Check, ImagePlus, Loader2, Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DEFAULT_CHAT_PRESET, PRESETS, backgroundCss, prepareBackground, resetAppearance, setAppearance, useAppearance, type Background } from '@/lib/appearance';
 import { cn } from '@/lib/utils';
+import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 
 type Area = 'app' | 'chat';
+
+const THEMES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'system', label: 'Match device', icon: Monitor },
+];
 
 const AREAS: { area: Area; title: string; hint: string; dim: 'appDim' | 'chatDim' }[] = [
   { area: 'app', title: 'App background', hint: 'Behind every page of Lune.', dim: 'appDim' },
@@ -17,17 +24,18 @@ const sameChoice = (a: Background, b: Background) =>
 const Tile = ({ selected, label, onClick, style, children }: { selected: boolean; label: string; onClick: () => void; style?: React.CSSProperties; children?: React.ReactNode }) => (
   <button
     type="button" onClick={onClick} aria-label={label} aria-pressed={selected} title={label} style={style}
-    className={cn('relative flex h-16 w-full items-center justify-center overflow-hidden rounded-2xl border text-xs font-medium text-white/80 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lune-400',
+    className={cn('lune-dark relative flex h-16 w-full items-center justify-center overflow-hidden rounded-2xl border text-xs font-medium text-white/80 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lune-400',
       selected ? 'border-lune-300 ring-2 ring-lune-400/60' : 'border-white/15 hover:border-white/40')}
   >
     {children}
-    {selected && <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-lune-500 text-white shadow"><Check size={12} strokeWidth={3} /></span>}
+    {selected && <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-lune-500 text-snow shadow"><Check size={12} strokeWidth={3} /></span>}
   </button>
 );
 
 /** Pick a preset or upload a picture for the app and for the chat. Saved on this device. */
 const AppearancePanel = () => {
   const appearance = useAppearance();
+  const theme = useThemeChoice();
   const [busy, setBusy] = useState<Area | null>(null);
   const [error, setError] = useState('');
   const files = useRef<Record<Area, HTMLInputElement | null>>({ app: null, chat: null });
@@ -52,6 +60,23 @@ const AppearancePanel = () => {
 
   return (
     <div className="space-y-8">
+      <section aria-label="Theme" className="space-y-3">
+        <div>
+          <h3 className="font-display text-lg font-semibold">Theme</h3>
+          <p className="text-sm text-white/45">Dark is Lune’s night sky. Light is bright and easy on the eyes in daylight.</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Theme">
+          {THEMES.map(({ value, label, icon: Icon }) => (
+            <button key={value} type="button" role="radio" aria-checked={theme.choice === value} onClick={() => setThemeChoice(value)}
+              className={cn('flex h-16 flex-col items-center justify-center gap-1 rounded-2xl border text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lune-400',
+                theme.choice === value ? 'border-lune-400/70 bg-lune-500/15 text-white' : 'border-white/10 text-white/60 hover:border-white/25 hover:text-white')}>
+              <Icon size={18} />{label}
+            </button>
+          ))}
+        </div>
+        {theme.shown === 'light' && <p className="text-xs text-white/40">Background pictures show in dark mode. Chat wallpapers show in both.</p>}
+      </section>
+
       {AREAS.map(({ area, title, hint, dim }) => {
         const current = appearance[area];
         return (

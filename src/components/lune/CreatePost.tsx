@@ -23,7 +23,7 @@ const Thumb = ({ file, disabled, onRemove }: { file: File; disabled: boolean; on
   return (
     <div className="relative aspect-square overflow-hidden rounded-xl border border-white/10">
       <img src={url} alt="Picture to post" className="h-full w-full object-cover" />
-      <button type="button" disabled={disabled} onClick={onRemove} aria-label="Remove picture" className="absolute right-1 top-1 rounded-full bg-black/65 p-1 text-white"><X size={14} /></button>
+      <button type="button" disabled={disabled} onClick={onRemove} aria-label="Remove picture" className="absolute right-1 top-1 rounded-full bg-black/65 p-1 text-snow"><X size={14} /></button>
     </div>
   );
 };
@@ -34,7 +34,7 @@ const VideoThumb = ({ file, disabled, onRemove }: { file: File; disabled: boolea
   return (
     <div className="relative mb-3 overflow-hidden rounded-xl border border-white/10 bg-black">
       <video src={url} controls playsInline preload="metadata" className="max-h-80 w-full" aria-label="Video to post" />
-      <button type="button" disabled={disabled} onClick={onRemove} aria-label="Remove video" className="absolute right-2 top-2 rounded-full bg-black/65 p-1 text-white"><X size={14} /></button>
+      <button type="button" disabled={disabled} onClick={onRemove} aria-label="Remove video" className="absolute right-2 top-2 rounded-full bg-black/65 p-1 text-snow"><X size={14} /></button>
     </div>
   );
 };
@@ -136,7 +136,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
           <div className="flex flex-col items-center">
             <Avatar className="w-11 h-11 ring-1 ring-white/10 shrink-0">
               <AvatarImage src={user.avatar} />
-              <AvatarFallback className="bg-gradient-to-br from-lune-500 to-lune-800 text-white text-sm font-semibold">{user.username[0]?.toUpperCase()}</AvatarFallback>
+              <AvatarFallback className="bg-gradient-to-br from-lune-500 to-lune-800 text-snow text-sm font-semibold">{user.username[0]?.toUpperCase()}</AvatarFallback>
             </Avatar>
             {isThread && index < drafts.length - 1 && <span className="mt-1 w-0.5 flex-1 rounded-full bg-white/15" aria-hidden />}
           </div>
@@ -176,7 +176,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   {poll.options.length < 4 ? <button type="button" onClick={() => setPoll(current => current && { ...current, options: [...current.options, ''] })} className="text-xs font-medium text-lune-300 hover:underline">+ Add an option</button> : <span />}
                   <label className="flex items-center gap-2 text-xs text-white/50">Runs for
-                    <select value={poll.hours} onChange={event => setPoll(current => current && { ...current, hours: Number(event.target.value) })} className="rounded-lg border border-white/10 bg-[#120c22] px-2 py-1 text-white">
+                    <select value={poll.hours} onChange={event => setPoll(current => current && { ...current, hours: Number(event.target.value) })} className="rounded-lg border border-white/10 bg-background px-2 py-1 text-white">
                       {POLL_LENGTHS.map(([hours, label]) => <option key={hours} value={hours}>{label}</option>)}
                     </select>
                   </label>

@@ -574,7 +574,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                   {replyPicturePreview && (
                     <div className="relative ml-1 inline-block overflow-hidden rounded-xl border border-white/10">
                       <img src={replyPicturePreview} alt="Picture to send" className="h-20 w-20 object-cover" />
-                      <button type="button" disabled={pending} onClick={() => setReplyPicture(null)} aria-label="Remove picture" className="absolute right-1 top-1 rounded-full bg-black/65 p-0.5 text-white"><X size={12} /></button>
+                      <button type="button" disabled={pending} onClick={() => setReplyPicture(null)} aria-label="Remove picture" className="absolute right-1 top-1 rounded-full bg-black/65 p-0.5 text-snow"><X size={12} /></button>
                     </div>
                   )}
                   <input type="file" ref={replyPictureInput} accept={PICTURE_TYPES.join(',')} className="hidden" aria-label="Choose a picture for your reply" onChange={e => {

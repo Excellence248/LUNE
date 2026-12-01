@@ -62,7 +62,7 @@ const Rewards = () => {
 
         {data && level && (
           <>
-            <div className="mb-6 overflow-hidden rounded-3xl border border-lune-400/25 bg-gradient-to-br from-lune-600/30 via-lune-900/40 to-black/30 p-6">
+            <div className="mb-6 overflow-hidden rounded-3xl border border-lune-400/25 bg-gradient-to-br from-lune-600/30 via-lune-900/40 to-lune-950/30 p-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-lune-200/80">Level {level.number}</p>

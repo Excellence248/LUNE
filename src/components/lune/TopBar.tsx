@@ -73,7 +73,7 @@ const TopBar = () => {
               >
                 <Avatar className="w-8 h-8 ring-2 ring-lune-500/40">
                   <AvatarImage src={user?.avatar} />
-                  <AvatarFallback className="bg-gradient-to-br from-lune-500 to-lune-800 text-white text-xs font-semibold">
+                  <AvatarFallback className="bg-gradient-to-br from-lune-500 to-lune-800 text-snow text-xs font-semibold">
                     {displayName[0]?.toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
@@ -107,7 +107,7 @@ const TopBar = () => {
         ) : (
           <>
             <Button asChild variant="ghost" className="rounded-full px-2 text-xs text-white/70 sm:px-3 sm:text-sm"><Link to="/signin">Log in</Link></Button>
-            <Button asChild className="rounded-full bg-lune-500 px-3 text-xs text-white hover:bg-lune-600 sm:text-sm md:px-5"><Link to="/signup">Sign up</Link></Button>
+            <Button asChild className="rounded-full bg-lune-500 px-3 text-xs text-snow hover:bg-lune-600 sm:text-sm md:px-5"><Link to="/signup">Sign up</Link></Button>
           </>
         )}
       </div>

@@ -19,7 +19,7 @@ const ConfirmDialog = ({ confirm, onClose }: { confirm: Confirm; onClose: () => 
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             disabled={busy}
-            className="bg-red-500 text-white hover:bg-red-600"
+            className="bg-red-500 text-snow hover:bg-red-600"
             onClick={event => {
               event.preventDefault();
               setBusy(true);

@@ -64,7 +64,7 @@ const PullToRefresh = ({ onRefresh }: { onRefresh: () => Promise<unknown> | void
   const ready = pull >= TRIGGER || refreshing;
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex justify-center" style={{ transform: `translateY(${Math.max(8, pull)}px)`, transition: start.current ? 'none' : 'transform 0.25s ease-out' }}>
-      <span className={cn('flex h-10 w-10 items-center justify-center rounded-full border shadow-lg backdrop-blur-xl transition-colors', ready ? 'border-lune-300/60 bg-lune-500/80 text-white' : 'border-white/15 bg-[#1b1530]/90 text-white/70')}>
+      <span className={cn('flex h-10 w-10 items-center justify-center rounded-full border shadow-lg backdrop-blur-xl transition-colors', ready ? 'border-lune-300/60 bg-lune-500/80 text-white' : 'border-white/15 bg-popover/90 text-white/70')}>
         <RefreshCw size={18} className={cn(refreshing && 'animate-spin')} style={refreshing ? undefined : { transform: `rotate(${pull * 3}deg)` }} />
         <span className="sr-only">{refreshing ? 'Refreshing' : ready ? 'Release to refresh' : 'Pull to refresh'}</span>
       </span>

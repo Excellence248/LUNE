@@ -33,7 +33,7 @@ export const Lightbox = ({ images, start, onClose }: { images: string[]; start: 
   // Drawn straight into the page body: inside a post, the glass card's blur (and the page's fade-in)
   // would otherwise trap a full-screen layer and clip it to the card.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Pictures" className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 backdrop-blur-sm" onClick={onClose} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div role="dialog" aria-modal="true" aria-label="Pictures" className="lune-dark fixed inset-0 z-[200] flex items-center justify-center bg-black/90 backdrop-blur-sm" onClick={onClose} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <img src={images[index]} alt={`Picture ${index + 1} of ${images.length}`} className="max-h-[88vh] max-w-[94vw] select-none rounded-lg object-contain" draggable={false} onClick={event => event.stopPropagation()} />
       <button type="button" aria-label="Close" onClick={onClose} className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"><X size={20} /></button>
       {images.length > 1 && (
@@ -68,7 +68,7 @@ const ImageGrid = ({ images }: { images: string[] }) => {
           >
             <img src={src} alt="" loading="lazy" className={cn('w-full object-cover', images.length === 1 ? 'h-auto max-h-[520px]' : 'h-full')} />
             {extra > 0 && index === shown.length - 1 && (
-              <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-2xl font-semibold text-white">+{extra}</span>
+              <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-2xl font-semibold text-snow">+{extra}</span>
             )}
           </button>
         ))}

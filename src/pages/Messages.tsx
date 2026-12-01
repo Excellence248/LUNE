@@ -116,7 +116,7 @@ const AppearanceButton = () => (
 const Person = ({ member, size = 'h-10 w-10' }: { member: { username: string; display_name?: string; avatar_url: string }; size?: string }) => (
   <Avatar className={cn(size, 'shrink-0 ring-1 ring-white/10')}>
     <AvatarImage src={member.avatar_url} className="object-cover" />
-    <AvatarFallback className="bg-gradient-to-br from-lune-500 to-lune-800 font-semibold text-white">{displayNameOf(member)[0]?.toUpperCase() || 'U'}</AvatarFallback>
+    <AvatarFallback className="bg-gradient-to-br from-lune-500 to-lune-800 font-semibold text-snow">{displayNameOf(member)[0]?.toUpperCase() || 'U'}</AvatarFallback>
   </Avatar>
 );
 
@@ -174,7 +174,7 @@ const ConversationList = ({ conversations, loading, error, activeUsername, myId,
             {([['all', 'All'], ['unread', 'Unread']] as const).map(([value, label]) => (
               <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => setFilter(value)}
                 className={cn('rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors', filter === value ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white/80')}>
-                {label}{value === 'unread' && unreadCount > 0 && <span className="ml-1.5 rounded-full bg-lune-500 px-1.5 text-[11px] font-semibold text-white">{unreadCount}</span>}
+                {label}{value === 'unread' && unreadCount > 0 && <span className="ml-1.5 rounded-full bg-lune-500 px-1.5 text-[11px] font-semibold text-snow">{unreadCount}</span>}
               </button>
             ))}
           </div>
@@ -226,7 +226,7 @@ const ConversationList = ({ conversations, loading, error, activeUsername, myId,
                           {mine && <span className={active ? 'text-white' : 'text-lune-300'}>You: </span>}{conversation.last_content}
                         </p>
                         {conversation.unread > 0
-                          ? <span aria-label={`${conversation.unread} unread`} className={cn('min-w-[1.35rem] shrink-0 rounded-full px-1.5 text-center text-[12px] font-semibold leading-[1.35rem]', active ? 'bg-white text-lune-700' : 'bg-lune-500 text-white')}>{conversation.unread > 99 ? '99+' : conversation.unread}</span>
+                          ? <span aria-label={`${conversation.unread} unread`} className={cn('min-w-[1.35rem] shrink-0 rounded-full px-1.5 text-center text-[12px] font-semibold leading-[1.35rem]', active ? 'bg-white text-lune-700' : 'bg-lune-500 text-snow')}>{conversation.unread > 99 ? '99+' : conversation.unread}</span>
                           : mine && <Ticks read={!!conversation.last_read} className={cn('shrink-0', active ? 'text-white/90' : conversation.last_read ? 'text-sky-300' : 'text-white/45')} />}
                       </div>
                     </div>
@@ -473,7 +473,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
       {menu && (
         <>
           <div className="fixed inset-0 z-40" onPointerDown={() => setMenu(false)} />
-          <div role="menu" className={cn('absolute bottom-full z-50 mb-1 flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1b1530]/95 text-sm text-white shadow-xl backdrop-blur-xl', mine ? 'right-3' : 'left-3')}>
+          <div role="menu" className={cn('absolute bottom-full z-50 mb-1 flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1b1530]/95 text-sm text-snow shadow-xl backdrop-blur-xl', mine ? 'right-3' : 'left-3')}>
             {canReact && (
               <div className="flex gap-0.5 px-2 py-1.5" role="group" aria-label="React">
                 {REACTIONS.map(emoji => {
@@ -652,7 +652,7 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
               {recorder.live.map((bar, index) => <span key={index} style={{ height: `${Math.max(14, bar)}%` }} className="w-[3px] shrink-0 rounded-full bg-lune-300" />)}
             </div>
           </div>
-          <CircleButton label="Send voice message" onClick={() => void recorder.stop().then(sendVoice)} disabled={sending} className="bg-lune-500 text-white hover:bg-lune-600">
+          <CircleButton label="Send voice message" onClick={() => void recorder.stop().then(sendVoice)} disabled={sending} className="bg-lune-500 text-snow hover:bg-lune-600">
             {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <SendHorizontal size={19} />}
           </CircleButton>
         </div>
@@ -675,7 +675,7 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
             )}
           </div>
           {draft.trim() || picture ? (
-            <CircleButton type="submit" label="Send message" disabled={sending} className="bg-lune-500 text-white hover:bg-lune-600">
+            <CircleButton type="submit" label="Send message" disabled={sending} className="bg-lune-500 text-snow hover:bg-lune-600">
               {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <SendHorizontal size={19} />}
             </CircleButton>
           ) : features.voice ? (
@@ -967,7 +967,7 @@ const MobileChatShell = ({ children }: { children: ReactNode }) => {
     return () => { root.style.overflow = before; };
   }, []);
   return createPortal(
-    <div className="fixed inset-x-0 z-[60] flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)]" style={{ top: box.top, height: box.height }}>
+    <div className="lune-dark fixed inset-x-0 z-[60] flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)]" style={{ top: box.top, height: box.height }}>
       <ChatWallpaper />{children}
     </div>,
     document.body,
@@ -1046,7 +1046,7 @@ const MessagesView = ({ username, myId }: { username?: string; myId: string }) =
   );
 
   return (
-    <div className="relative isolate mx-auto grid h-[calc(100dvh-10rem)] min-h-[30rem] max-w-6xl grid-cols-[minmax(0,1fr)] overflow-hidden rounded-3xl border border-white/15 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] md:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="lune-dark relative isolate mx-auto grid h-[calc(100dvh-10rem)] min-h-[30rem] max-w-6xl grid-cols-[minmax(0,1fr)] overflow-hidden rounded-3xl border border-white/15 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] md:grid-cols-[22rem_minmax(0,1fr)]">
       <ChatWallpaper />
       <aside className={cn('relative z-10 flex min-h-0 min-w-0 flex-col border-white/10 bg-[rgba(12,8,24,0.55)] backdrop-blur-2xl md:border-r', showThread && 'hidden md:flex')}>
         <ConversationList conversations={conversations} loading={listLoading} error={listError} activeUsername={username} myId={myId} onRetry={() => void loadList()} />

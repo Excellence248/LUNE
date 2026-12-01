@@ -10,7 +10,17 @@
  *   up/down  – market green / red
  */
 @layer base {
-  :root {
+  :root, .lune-dark {
+    /* Colours as "R G B" so Tailwind opacity modifiers work (see tailwind.config.ts). */
+    --ink: 255 255 255;
+    --lune-50: 247 242 255; --lune-100: 237 227 255; --lune-200: 220 200 255; --lune-300: 196 160 255; --lune-400: 169 116 255;
+    --lune-500: 145 71 245; --lune-600: 124 47 224; --lune-700: 101 34 184; --lune-800: 74 26 133; --lune-900: 43 17 80; --lune-950: 18 7 31;
+    --red-200: 254 202 202; --red-300: 252 165 165; --red-400: 248 113 113;
+    --amber-100: 254 243 199; --amber-200: 253 230 138; --amber-300: 252 211 77; --amber-400: 251 191 36;
+    --emerald-300: 110 231 183; --emerald-400: 52 211 153;
+    --sky-200: 186 230 253; --sky-300: 125 211 252; --sky-400: 56 189 248;
+    --pink-400: 244 114 182; --slate-300: 203 213 225;
+
     --background: 260 40% 3%;
     --foreground: 260 20% 97%;
     --card: 260 30% 6%;
@@ -34,6 +44,44 @@
 
     --up: 152 70% 50%;
     --down: 355 85% 62%;
+  }
+
+  /* A part of the page that stays dark in light mode (chat wallpapers, calls, the picture viewer, sign-in). */
+  .lune-dark {
+    color: hsl(var(--foreground));
+    color-scheme: dark;
+  }
+
+  /* Light mode: a pale lavender page, white cards, deep-violet ink, and darker accents so text stays readable. */
+  html.light {
+    --ink: 28 16 48;
+    --lune-50: 46 16 90; --lune-100: 59 22 115; --lune-200: 74 26 133; --lune-300: 101 34 184; --lune-400: 124 47 224;
+    --lune-900: 233 223 252; --lune-950: 245 240 254;
+    --red-200: 153 27 27; --red-300: 185 28 28; --red-400: 220 38 38;
+    --amber-100: 120 53 15; --amber-200: 146 64 14; --amber-300: 180 83 9; --amber-400: 217 119 6;
+    --emerald-300: 4 120 87; --emerald-400: 5 150 105;
+    --sky-200: 7 89 133; --sky-300: 3 105 161; --sky-400: 2 132 199;
+    --pink-400: 219 39 119; --slate-300: 71 85 105;
+
+    --background: 255 60% 98%;
+    --foreground: 262 45% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 262 45% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 262 45% 12%;
+    --primary: 271 81% 56%;
+    --secondary: 262 40% 95%;
+    --secondary-foreground: 262 45% 15%;
+    --muted: 262 30% 94%;
+    --muted-foreground: 262 12% 40%;
+    --accent: 268 60% 94%;
+    --accent-foreground: 271 70% 35%;
+    --destructive: 0 72% 48%;
+    --border: 262 25% 88%;
+    --input: 262 25% 88%;
+    --ring: 271 81% 56%;
+    --up: 152 65% 30%;
+    --down: 355 75% 47%;
   }
 }
 
@@ -227,7 +275,7 @@
 
   /* Primary call-to-action */
   .lune-btn {
-    @apply relative isolate overflow-hidden inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-b from-lune-400 to-lune-600 px-5 font-semibold text-white transition-all
+    @apply relative isolate overflow-hidden inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-b from-lune-400 to-lune-600 px-5 font-semibold text-snow transition-all
       hover:brightness-110 hover:-translate-y-px active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
     box-shadow: 0 0 0 1px hsl(271 91% 75% / 0.35) inset, 0 8px 24px -8px hsl(271 91% 60% / 0.7);
   }
@@ -678,3 +726,80 @@ html[data-custom-bg] body { background: transparent; }
 /* Replying: the message you jumped to flashes once, and a reply quote sits inside the bubble. */
 @keyframes tg-flash { 0%, 100% { filter: none; } 25%, 60% { filter: brightness(1.55) saturate(1.2); } }
 .tg-flash .tg-bubble { animation: tg-flash 1.4s ease-in-out 1; }
+
+/* ---------------------------------------------------------------------------
+ * Light mode surfaces. Anything inside .lune-dark keeps its dark look.
+ * ------------------------------------------------------------------------- */
+html.light body {
+  background:
+    radial-gradient(70rem 45rem at 85% -10%, hsl(271 91% 70% / 0.14), transparent 60%),
+    radial-gradient(50rem 35rem at -10% 110%, hsl(230 90% 70% / 0.10), transparent 60%),
+    hsl(var(--background));
+  background-attachment: fixed;
+}
+/* The star field and cursor glow belong to the dark sky. */
+html.light .lune-space, html.light .lune-cursor-aura { display: none; }
+
+html.light .glass:not(.lune-dark .glass) {
+  background: linear-gradient(145deg, rgba(255,255,255,0.92), rgba(255,255,255,0.72));
+  border: 1px solid rgba(76,29,149,0.12);
+  box-shadow: inset 0 1px 0 0 #fff, 0 12px 40px -16px rgba(76,29,149,0.25);
+}
+html.light .glass-strong:not(.lune-dark .glass-strong) {
+  background: linear-gradient(145deg, rgba(255,255,255,0.97), rgba(247,243,255,0.95));
+  border: 1px solid rgba(76,29,149,0.14);
+  box-shadow: inset 0 1px 0 0 #fff, 0 24px 60px -20px rgba(76,29,149,0.35);
+}
+html.light .glass-bar:not(.lune-dark .glass-bar) {
+  background: rgba(255,255,255,0.78);
+  border-color: rgba(76,29,149,0.10);
+  box-shadow: inset 0 -1px 0 0 rgba(76,29,149,0.04);
+}
+html.light .glass-soft:not(.lune-dark .glass-soft) {
+  background: linear-gradient(145deg, rgba(255,255,255,0.8), rgba(255,255,255,0.55));
+  border: 1px solid rgba(76,29,149,0.10);
+  box-shadow: inset 0 1px 0 0 #fff;
+}
+html.light .lune-card:not(.lune-dark .lune-card) {
+  background: rgba(255,255,255,0.78);
+  border-color: rgba(76,29,149,0.10);
+  box-shadow: inset 0 1px 0 0 #fff, 0 14px 40px -26px rgba(76,29,149,0.35);
+}
+html.light .lune-input:not(.lune-dark .lune-input) {
+  background: rgba(255,255,255,0.85);
+  border-color: rgba(76,29,149,0.16);
+}
+html.light .lune-input:not(.lune-dark .lune-input):focus { background: #fff; }
+html.light .lune-glow-text:not(.lune-dark .lune-glow-text) {
+  background-image: linear-gradient(to bottom right, rgb(28 16 48), rgb(101 34 184));
+}
+html.light .lune-shimmer-text:not(.lune-dark .lune-shimmer-text) {
+  background-image: linear-gradient(100deg, #4a1a85 0%, #7c2fe0 30%, #a974ff 50%, #7c2fe0 70%, #4a1a85 100%);
+  background-size: 220% 100%;
+}
+html.light ::selection { background: hsl(271 81% 56% / 0.25); }
+html.light .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(76,29,149,0.18); }
+html.light .lune-stars { background-image: none; }
+
+/* A picture chosen as the app background is for dark mode only (dark ink would not read on it). */
+html.light[data-custom-bg] body { background: hsl(var(--background)); }
+html.light[data-custom-bg] .lune-space { opacity: 1; }
+
+/* Light mode: faint text (white/25 … white/60) is too pale on a bright page, so it gets stronger.
+   :where() keeps these as weak as the original utilities, so hover and focus colours still win. */
+:where(html.light) .text-white\/25:where(:not(.lune-dark .text-white\/25)) { color: rgb(var(--ink) / 0.52); }
+:where(html.light) .placeholder\:text-white\/25:where(:not(.lune-dark .placeholder\:text-white\/25))::placeholder { color: rgb(var(--ink) / 0.52); }
+:where(html.light) .text-white\/30:where(:not(.lune-dark .text-white\/30)) { color: rgb(var(--ink) / 0.57); }
+:where(html.light) .placeholder\:text-white\/30:where(:not(.lune-dark .placeholder\:text-white\/30))::placeholder { color: rgb(var(--ink) / 0.57); }
+:where(html.light) .text-white\/35:where(:not(.lune-dark .text-white\/35)) { color: rgb(var(--ink) / 0.62); }
+:where(html.light) .placeholder\:text-white\/35:where(:not(.lune-dark .placeholder\:text-white\/35))::placeholder { color: rgb(var(--ink) / 0.62); }
+:where(html.light) .text-white\/40:where(:not(.lune-dark .text-white\/40)) { color: rgb(var(--ink) / 0.67); }
+:where(html.light) .placeholder\:text-white\/40:where(:not(.lune-dark .placeholder\:text-white\/40))::placeholder { color: rgb(var(--ink) / 0.67); }
+:where(html.light) .text-white\/45:where(:not(.lune-dark .text-white\/45)) { color: rgb(var(--ink) / 0.67); }
+:where(html.light) .placeholder\:text-white\/45:where(:not(.lune-dark .placeholder\:text-white\/45))::placeholder { color: rgb(var(--ink) / 0.67); }
+:where(html.light) .text-white\/50:where(:not(.lune-dark .text-white\/50)) { color: rgb(var(--ink) / 0.72); }
+:where(html.light) .placeholder\:text-white\/50:where(:not(.lune-dark .placeholder\:text-white\/50))::placeholder { color: rgb(var(--ink) / 0.72); }
+:where(html.light) .text-white\/55:where(:not(.lune-dark .text-white\/55)) { color: rgb(var(--ink) / 0.77); }
+:where(html.light) .placeholder\:text-white\/55:where(:not(.lune-dark .placeholder\:text-white\/55))::placeholder { color: rgb(var(--ink) / 0.77); }
+:where(html.light) .text-white\/60:where(:not(.lune-dark .text-white\/60)) { color: rgb(var(--ink) / 0.82); }
+:where(html.light) .placeholder\:text-white\/60:where(:not(.lune-dark .placeholder\:text-white\/60))::placeholder { color: rgb(var(--ink) / 0.82); }

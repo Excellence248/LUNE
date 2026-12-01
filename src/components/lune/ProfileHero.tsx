@@ -53,7 +53,7 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
       <div className="flex items-end justify-between gap-4">
         <Avatar className="w-28 h-28 md:w-32 md:h-32 ring-4 ring-background shadow-[0_0_0_6px_hsl(271_91%_65%/0.25),0_20px_50px_-10px_rgba(0,0,0,0.8)]">
           <AvatarImage src={avatarUrl} className="object-cover" />
-          <AvatarFallback className="bg-gradient-to-br from-lune-400 to-lune-800 text-4xl font-display font-bold text-white">
+          <AvatarFallback className="bg-gradient-to-br from-lune-400 to-lune-800 text-4xl font-display font-bold text-snow">
             {name?.[0]?.toUpperCase() || 'U'}
           </AvatarFallback>
         </Avatar>

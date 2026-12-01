@@ -9,7 +9,7 @@ const AuthShell = ({ title, description, children }: { title: string; descriptio
   const accountPage = pathname === '/signin' || pathname === '/signup';
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center overflow-hidden bg-[#07040f] text-white">
+    <main className="relative flex min-h-screen flex-col items-center overflow-hidden lune-dark bg-[#07040f] text-snow">
       <SpaceBackground />
 
       <div className="relative z-10 flex w-full max-w-md flex-1 flex-col items-center justify-center px-5 py-10">

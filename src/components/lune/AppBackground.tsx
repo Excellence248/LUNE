@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { backgroundCss, useAppearance, useIsPortrait } from '@/lib/appearance';
+import { useThemeChoice } from '@/lib/theme';
 
 /**
  * The member's own app background, behind everything. With the default choice it renders nothing and
@@ -9,7 +10,9 @@ import { backgroundCss, useAppearance, useIsPortrait } from '@/lib/appearance';
 const AppBackground = () => {
   const { app, appDim } = useAppearance();
   const portrait = useIsPortrait();
-  const css = app.kind === 'default' ? null : backgroundCss(app, undefined, portrait);
+  const { shown } = useThemeChoice();
+  // Pictures are for dark mode: dark ink would not read on them.
+  const css = app.kind === 'default' || shown === 'light' ? null : backgroundCss(app, undefined, portrait);
 
   useEffect(() => {
     const root = document.documentElement;

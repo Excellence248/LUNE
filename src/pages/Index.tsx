@@ -75,7 +75,7 @@ const Index = () => {
       <PullToRefresh onRefresh={refreshFeed} />
       {waiting.length > 0 && (
         <button type="button" onClick={showNew}
-          className="fixed left-1/2 top-20 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-lune-300/40 bg-lune-500 px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_30px_-6px_rgba(124,58,237,0.8)] animate-in fade-in slide-in-from-top-2 lg:left-[calc(50%+9rem)]">
+          className="fixed left-1/2 top-20 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-lune-300/40 bg-lune-500 px-4 py-2 text-sm font-semibold text-snow shadow-[0_8px_30px_-6px_rgba(124,58,237,0.8)] animate-in fade-in slide-in-from-top-2 lg:left-[calc(50%+9rem)]">
           <ArrowUp size={15} />{waiting.length} new {waiting.length === 1 ? 'post' : 'posts'}
           <span className="flex -space-x-2">
             {waiting.slice(0, 3).map(post => <Avatar key={post.id} className="h-5 w-5 ring-2 ring-lune-500"><AvatarImage src={post.profiles?.avatar_url} /><AvatarFallback className="bg-lune-900 text-[8px]">{(post.profiles?.username ?? '?')[0]?.toUpperCase()}</AvatarFallback></Avatar>)}
@@ -83,7 +83,7 @@ const Index = () => {
         </button>
       )}
       <div className="flex-1 w-full max-w-2xl min-w-0 lg:border-x border-white/[0.06] bg-background/40">
-        <div className="sticky top-16 lg:top-[72px] z-30 px-4 md:px-6 h-14 flex items-center justify-between border-b border-white/[0.06] bg-[hsl(260_40%_3%/0.75)] backdrop-blur-2xl">
+        <div className="sticky top-16 lg:top-[72px] z-30 px-4 md:px-6 h-14 flex items-center justify-between border-b border-white/[0.06] bg-background/75 backdrop-blur-2xl">
           <div className="flex items-center gap-3">
             <h1 className="font-display text-lg font-bold">Home</h1>
             <span className="text-[11px] text-white/40 flex items-center gap-1.5" title={liveStatus === 'live' ? 'Connected to the live feed' : 'The feed also refreshes every 30 seconds'}>

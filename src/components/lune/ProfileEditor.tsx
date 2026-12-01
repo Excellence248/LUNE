@@ -121,7 +121,7 @@ const ProfileEditor = () => {
               <Label>Cover picture</Label>
               <button type="button" onClick={() => coverInput.current?.click()} aria-label="Choose cover picture" className="group relative flex h-28 w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-lune-900 to-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lune-400">
                 {draft.cover && <img src={draft.cover} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-                <span className="relative flex items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur transition-colors group-hover:bg-black/70">
+                <span className="relative flex items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-snow backdrop-blur transition-colors group-hover:bg-black/70">
                   {uploadingCover ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}{uploadingCover ? 'Uploading…' : draft.cover ? 'Change cover' : 'Add a cover picture'}
                 </span>
               </button>
@@ -164,7 +164,7 @@ const ProfileEditor = () => {
           {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
           <div className="flex justify-end gap-3 border-t border-white/10 pt-4">
             <Button type="button" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={busy} className="rounded-full bg-lune-500 px-6 text-white hover:bg-lune-600">
+            <Button type="submit" disabled={busy} className="rounded-full bg-lune-500 px-6 text-snow hover:bg-lune-600">
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{saving ? 'Saving…' : readingImage ? 'Reading image…' : uploadingCover ? 'Uploading cover…' : 'Save changes'}
             </Button>
           </div>

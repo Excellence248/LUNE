@@ -16,6 +16,19 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="icon" type="image/jpeg" href="/lune-mascot.jpg" />
 
+    <!-- Apply the saved light/dark choice before the first paint (same rules as src/lib/theme.ts). -->
+    <script>
+      try {
+        var c = localStorage.getItem('lune_theme');
+        var light = c === 'light' || (c === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches);
+        if (light) {
+          document.documentElement.classList.add('light');
+          document.documentElement.style.colorScheme = 'light';
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f5f2fc');
+        }
+      } catch (e) { /* default dark */ }
+    </script>
+
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

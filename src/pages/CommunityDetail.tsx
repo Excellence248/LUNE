@@ -111,7 +111,7 @@ const CommunityView = ({ slug }: { slug: string }) => {
       <div className="mx-auto max-w-2xl">
         <Button asChild variant="ghost" size="sm" className="mb-3 rounded-full text-white/60"><Link to="/communities"><ArrowLeft size={16} className="mr-1.5" />Communities</Link></Button>
         <div className="overflow-hidden rounded-3xl border border-white/10 glass-soft">
-          <div className="h-32 bg-gradient-to-br from-lune-700/50 via-lune-900/60 to-black/40 sm:h-40">
+          <div className="h-32 bg-gradient-to-br from-lune-700/50 via-lune-900/60 to-lune-950/40 sm:h-40">
             {community.cover_url && <img src={community.cover_url} alt="" className="h-full w-full object-cover" />}
           </div>
           <div className="px-5 pb-5">

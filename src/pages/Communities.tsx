@@ -16,14 +16,14 @@ import { showError, showSuccess } from '@/utils/toast';
 import { cn } from '@/lib/utils';
 
 export const CommunityAvatar = ({ community, className }: { community: Pick<CommunitySummary, 'name' | 'avatar_url'>; className?: string }) => (
-  <div className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-lune-500 to-lune-900 font-display font-bold text-white ring-1 ring-white/10', className ?? 'h-12 w-12 text-lg')}>
+  <div className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-lune-500 to-lune-900 font-display font-bold text-snow ring-1 ring-white/10', className ?? 'h-12 w-12 text-lg')}>
     {community.avatar_url ? <img src={community.avatar_url} alt="" className="h-full w-full object-cover" /> : community.name[0]?.toUpperCase()}
   </div>
 );
 
 const CommunityCard = ({ community }: { community: CommunitySummary }) => (
   <Link to={`/communities/${community.slug}`} className="group block overflow-hidden rounded-2xl border border-white/10 glass-soft transition-colors hover:border-lune-400/40">
-    <div className="h-20 bg-gradient-to-br from-lune-700/50 via-lune-900/60 to-black/40">
+    <div className="h-20 bg-gradient-to-br from-lune-700/50 via-lune-900/60 to-lune-950/40">
       {community.cover_url && <img src={community.cover_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
     </div>
     <div className="-mt-6 px-4 pb-4">

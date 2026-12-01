@@ -89,7 +89,7 @@ const VoiceBubble = ({ voiceId, durationMs, peaks, mine }: VoiceBubbleProps) => 
       <button
         type="button" onClick={() => void toggle()} aria-label={playing ? 'Pause voice message' : 'Play voice message'}
         className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
-          mine ? 'bg-white text-lune-700' : 'bg-lune-500 text-white')}
+          mine ? 'bg-white text-lune-700' : 'bg-lune-500 text-snow')}
       >
         {loading ? <Loader2 size={18} className="animate-spin" /> : playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="translate-x-px" />}
       </button>

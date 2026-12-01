@@ -38,7 +38,7 @@ const MentionSuggestions = ({ text, caret, onPick }: { text: string; caret: numb
     onPick(before + inserted + after, before.length + inserted.length);
   };
   return (
-    <ul role="listbox" aria-label="People to mention" className="absolute bottom-full left-0 z-30 mb-1.5 w-full max-w-xs overflow-hidden rounded-2xl border border-white/10 bg-[#1b1530]/95 p-1 shadow-xl backdrop-blur-xl">
+    <ul role="listbox" aria-label="People to mention" className="absolute bottom-full left-0 z-30 mb-1.5 w-full max-w-xs overflow-hidden rounded-2xl border border-white/10 bg-popover/95 p-1 shadow-xl backdrop-blur-xl">
       {people.map(person => (
         <li key={person.id}>
           <button type="button" role="option" aria-selected={false} onMouseDown={event => { event.preventDefault(); pick(person.username); }}

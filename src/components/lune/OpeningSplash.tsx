@@ -40,7 +40,7 @@ const OpeningSplash = () => {
       role="presentation"
       aria-hidden
       onClick={() => setShow(false)}
-      className="lune-splash fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#05030f]"
+      className="lune-dark lune-splash fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#05030f]"
       style={{ backgroundImage: 'radial-gradient(circle at 50% 42%, rgba(124, 58, 237, 0.28), transparent 55%)' }}
     >
       <div className="lune-splash-moon">

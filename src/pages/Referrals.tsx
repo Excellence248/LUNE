@@ -55,7 +55,7 @@ const Referrals = () => {
       <div className="mx-auto max-w-2xl">
         <PageHeader eyebrow="Invite friends" icon={UserPlus} title="Bring your crew to Lune" description="Share your invite link. You earn 20 Moon points for every friend who joins and posts." />
 
-        <div className="mb-6 rounded-3xl border border-lune-400/25 bg-gradient-to-br from-lune-600/25 via-lune-900/40 to-black/30 p-5">
+        <div className="mb-6 rounded-3xl border border-lune-400/25 bg-gradient-to-br from-lune-600/25 via-lune-900/40 to-lune-950/30 p-5">
           <p className="mb-2 text-sm font-semibold text-white/80">Your invite link</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input readOnly value={link} onFocus={event => event.currentTarget.select()} aria-label="Your invite link" className="lune-input min-w-0 flex-1 text-[15px]" />

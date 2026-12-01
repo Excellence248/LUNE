@@ -23,7 +23,7 @@ const STEPS = [
 
 type Availability = 'idle' | 'invalid' | 'checking' | 'available' | 'taken' | 'unknown';
 
-const primary = 'h-12 w-full rounded-xl bg-lune-500 font-semibold text-white hover:bg-lune-600 disabled:opacity-50';
+const primary = 'h-12 w-full rounded-xl bg-lune-500 font-semibold text-snow hover:bg-lune-600 disabled:opacity-50';
 
 const Progress = ({ step }: { step: number }) => (
   <ol aria-label={`Step ${step + 1} of ${STEPS.length}`} className="mb-6 flex items-center justify-center gap-2">

@@ -27,7 +27,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, State> {
           <h1 className="font-display text-xl font-semibold">Something went wrong</h1>
           <p className="mt-2 text-sm leading-relaxed text-white/55">This page hit an unexpected error. Your account and posts are safe. Reload to try again.</p>
           <div className="mt-6 flex justify-center gap-2">
-            <button type="button" onClick={() => window.location.reload()} className="rounded-full bg-lune-500 px-5 py-2 text-sm font-semibold text-white hover:bg-lune-600">Reload</button>
+            <button type="button" onClick={() => window.location.reload()} className="rounded-full bg-lune-500 px-5 py-2 text-sm font-semibold text-snow hover:bg-lune-600">Reload</button>
             <a href="/" className="rounded-full border border-white/15 px-5 py-2 text-sm text-white/80 hover:bg-white/5">Go to feed</a>
           </div>
         </div>
