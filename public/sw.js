@@ -37,7 +37,7 @@ self.addEventListener('push', event => {
     if (open.some(client => client.visibilityState === 'visible' && client.focused)) return;
     await self.registration.showNotification(data.title || 'Lune', {
       body: data.body || '',
-      icon: '/lune-mascot.jpg',
+      icon: '/icons/icon-192.png',
       badge: '/lune-mascot.jpg',
       tag: data.tag,
       renotify: !!data.tag,
