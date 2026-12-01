@@ -26,10 +26,12 @@ interface ProfileHeroProps {
   stats?: ProfileStats | null;
   /** On your own profile the level badge links to your rewards. */
   ownProfile?: boolean;
+  /** Makes the Followers and Following counts tappable (opens the list of people). */
+  onOpenFollows?: (kind: 'followers' | 'following') => void;
 }
 
 /** Cover + identity block shared by the own-profile and public-profile pages. */
-const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions, footnote, stats, ownProfile = false }: ProfileHeroProps) => {
+const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions, footnote, stats, ownProfile = false, onOpenFollows }: ProfileHeroProps) => {
   const [coverFailed, setCoverFailed] = useState(false);
   useEffect(() => { setCoverFailed(false); }, [coverUrl]);
   const cover = coverUrl && !coverFailed ? coverUrl : '';
@@ -74,12 +76,24 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
         )}
         {stats && (
           <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm" aria-label="Profile stats">
-            {STATS.map(stat => (
-              <div key={stat.key} className="flex items-baseline gap-1.5" title={stat.title}>
-                <dt className="order-2 text-white/45">{stat.label}</dt>
-                <dd className="font-semibold tabular-nums text-white">{formatCount(stats[stat.key])}</dd>
-              </div>
-            ))}
+            {STATS.map(stat => {
+              const body = (
+                <>
+                  <dt className="order-2 text-white/45">{stat.label}</dt>
+                  <dd className="font-semibold tabular-nums text-white">{formatCount(stats[stat.key])}</dd>
+                </>
+              );
+              if (onOpenFollows && (stat.key === 'followers' || stat.key === 'following')) {
+                const kind = stat.key;
+                return (
+                  <button key={stat.key} type="button" onClick={() => onOpenFollows(kind)} aria-label={`See ${stat.label.toLowerCase()}`}
+                    className="flex items-baseline gap-1.5 rounded-md py-1 hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lune-400">
+                    {body}
+                  </button>
+                );
+              }
+              return <div key={stat.key} className="flex items-baseline gap-1.5" title={stat.title}>{body}</div>;
+            })}
           </dl>
         )}
         {footnote && <p className="text-xs text-white/30">{footnote}</p>}

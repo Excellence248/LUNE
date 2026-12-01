@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Ban, Flag, Loader2, MessageCircle, MoreHorizontal, UserMinus, UserPlus, UserX } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
 import ProfileHero from '@/components/lune/ProfileHero';
+import FollowList, { type FollowKind } from '@/components/lune/FollowList';
 import ProfileActivity from '@/components/lune/ProfileActivity';
 import { EmptyState } from '@/components/lune/Brand';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,8 @@ const PublicProfileView = ({ username }: { username: string }) => {
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [pending, setPending] = useState(false);
+  const [followKind, setFollowKind] = useState<FollowKind>('followers');
+  const [followsOpen, setFollowsOpen] = useState(false);
   const busy = useRef(false);
 
   useEffect(() => {
@@ -137,6 +140,7 @@ const PublicProfileView = ({ username }: { username: string }) => {
         coverUrl={profile.cover_url}
         bio={profile.bio}
         stats={profile.stats}
+        onOpenFollows={kind => { setFollowKind(kind); setFollowsOpen(true); }}
         footnote={profile.suspended ? 'This account is suspended.' : undefined}
         actions={isMe ? (
           <Button asChild variant="outline" className="rounded-full border-white/15 bg-transparent"><Link to="/profile">Edit profile</Link></Button>
@@ -160,6 +164,8 @@ const PublicProfileView = ({ username }: { username: string }) => {
           </>
         )}
       />
+      <FollowList username={profile.username} open={followsOpen} kind={followKind} onKindChange={setFollowKind} onClose={() => setFollowsOpen(false)}
+        onChanged={() => { getProfileByUsername(profile.username).then(data => { if (data) setProfile(data); }).catch(() => undefined); }} />
 
       {currentUser && !isMe && followingError && <div className="mx-4 mt-5 flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-red-400/20 bg-red-400/10 p-3 md:mx-10"><p role="alert" className="text-sm text-red-200">{followingError}</p><Button size="sm" variant="outline" disabled={followingLoading} onClick={() => void refreshFollowing()}>Retry status</Button></div>}
 

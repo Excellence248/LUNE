@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Loader2, UserRound, Wallet } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
 import ProfileHero from '@/components/lune/ProfileHero';
+import FollowList, { type FollowKind } from '@/components/lune/FollowList';
 import ProfileEditor from '@/components/lune/ProfileEditor';
 import ProfileActivity from '@/components/lune/ProfileActivity';
 import DeleteAccount from '@/components/lune/DeleteAccount';
@@ -18,6 +19,8 @@ const Profile = () => {
   const { user, loading, authError, refreshProfile } = useWallet();
   const { getProfileByUsername, followingCount, posts } = useSocial();
   const [stats, setStats] = useState<ProfileStats | null>(null);
+  const [followKind, setFollowKind] = useState<FollowKind>('followers');
+  const [followsOpen, setFollowsOpen] = useState(false);
   const username = user?.username;
 
   // Counts come from the public profile; refresh them when you follow someone or the feed changes.
@@ -58,7 +61,8 @@ const Profile = () => {
         </header>
 
         <div className="overflow-hidden rounded-3xl border border-white/10 glass-soft pb-7">
-          <ProfileHero name={displayNameOf(user)} handle={user.username} avatarUrl={user.avatar} coverUrl={user.cover} bio={user.bio} stats={stats} ownProfile actions={<ProfileEditor key={user.id} />} />
+          <ProfileHero name={displayNameOf(user)} handle={user.username} avatarUrl={user.avatar} coverUrl={user.cover} bio={user.bio} stats={stats} ownProfile actions={<ProfileEditor key={user.id} />} onOpenFollows={kind => { setFollowKind(kind); setFollowsOpen(true); }} />
+          <FollowList username={user.username} open={followsOpen} kind={followKind} onKindChange={setFollowKind} onClose={() => setFollowsOpen(false)} />
         </div>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_260px]">
