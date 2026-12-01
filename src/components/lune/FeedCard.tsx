@@ -8,6 +8,7 @@ import CreatePost from './CreatePost';
 import { PollView, QuoteCard } from './PostExtras';
 import MentionSuggestions from './MentionSuggestions';
 import ImageGrid, { Lightbox } from './ImageGrid';
+import LinkPreview, { URL_PATTERN, firstLink, shortLink } from './LinkPreview';
 import { PICTURE_TYPES } from '@/lib/images';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -29,10 +30,17 @@ interface FeedCardProps {
   initialCommentsOpen?: boolean;
 }
 
-/** Highlight $TICKER cashtags and link them to the token page. */
+// Links come first so a #fragment or @ inside an address stays part of the link.
+const TAGS = /\$[A-Za-z][A-Za-z0-9]{1,9}\b|(?<![A-Za-z0-9_])@[A-Za-z0-9_]{3,64}|(?<![A-Za-z0-9_&])#[A-Za-z][A-Za-z0-9_]{1,49}/;
+const TOKENS = new RegExp(`(${URL_PATTERN.source}|${TAGS.source})`, 'g');
+
+/** Links, $TICKER cashtags, @mentions and #hashtags in post text. */
 const renderContent = (text: string, go: (path: string) => void) =>
-  text.split(/(\$[A-Za-z][A-Za-z0-9]{1,9}\b|(?<![A-Za-z0-9_])@[A-Za-z0-9_]{3,64}|(?<![A-Za-z0-9_&])#[A-Za-z][A-Za-z0-9_]{1,49})/g).map((part, i) =>
-    /^(\$[A-Za-z][A-Za-z0-9]{1,9}|@[A-Za-z0-9_]{3,64}|#[A-Za-z][A-Za-z0-9_]{1,49})$/.test(part) ? (
+  text.split(TOKENS).map((part, i) =>
+    /^https?:\/\//.test(part) ? (
+      <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={e => e.stopPropagation()}
+        className="text-lune-300 hover:text-lune-200 hover:underline underline-offset-2 break-all">{shortLink(part)}</a>
+    ) : /^(\$[A-Za-z][A-Za-z0-9]{1,9}|@[A-Za-z0-9_]{3,64}|#[A-Za-z][A-Za-z0-9_]{1,49})$/.test(part) ? (
       <button
         key={i}
         onClick={e => {
@@ -403,6 +411,10 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
             <video src={post.video_url} controls playsInline preload="metadata" onClick={e => e.stopPropagation()}
               className="mt-3 max-h-[480px] w-full rounded-2xl border border-white/10 bg-black" aria-label="Video" />
           )}
+          {!editing && !post.images?.length && !post.image_url && !post.video_url && !post.quote && !post.poll && (() => {
+            const link = firstLink(edited?.content ?? body);
+            return link ? <LinkPreview url={link} /> : null;
+          })()}
           {post.quote && <QuoteCard quote={post.quote} />}
           {post.poll && <PollView postId={post.id} poll={post.poll} />}
 
