@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/lune/Brand';
 import GettingStarted from '@/components/lune/GettingStarted';
 import WelcomeBurst from '@/components/lune/WelcomeBurst';
 import PullToRefresh from '@/components/lune/PullToRefresh';
+import StoriesBar from '@/components/lune/Stories';
 import { RefreshCw, Info, AlertTriangle, ArrowUp } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useSocial } from '@/context/SocialContext';
@@ -118,6 +119,7 @@ const Index = () => {
           </div>
         )}
 
+        <StoriesBar />
         <CreatePost key={user?.id || 'guest'} />
 
         <GettingStarted />

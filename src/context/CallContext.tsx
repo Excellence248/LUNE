@@ -110,6 +110,8 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
   const iceRef = useRef<RTCIceServer[]>(STUN);
   const signalQueue = useRef<Promise<unknown>>(Promise.resolve());
   const polling = useRef(false);
+  // When this browser last told the server "online" (about every 30 seconds while Lune is on screen).
+  const lastBeat = useRef(0);
   const failures = useRef(0);
   const myIdRef = useRef(myId);
   myIdRef.current = myId;
@@ -250,7 +252,9 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
     if (!myIdRef.current || polling.current) return;
     polling.current = true;
     try {
-      const data = await api<PollData>('/api/calls/poll', { method: 'POST', body: { callId: joinedRef.current ? callRef.current?.id ?? null : null, after: afterRef.current } });
+      const beat = document.visibilityState === 'visible' && Date.now() - lastBeat.current > 30_000;
+      const data = await api<PollData>('/api/calls/poll', { method: 'POST', body: { callId: joinedRef.current ? callRef.current?.id ?? null : null, after: afterRef.current, ...(beat ? { presence: true } : {}) } });
+      if (beat) lastBeat.current = Date.now();
       failures.current = 0;
       await applyPoll(data);
     } catch {

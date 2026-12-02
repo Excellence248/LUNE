@@ -4,8 +4,9 @@ import { requireAdultViewer } from '../../../utils/auth';
 import { isUuid } from '../../../utils/calls';
 import { sql } from '../../../utils/db';
 import { rateLimit } from '../../../utils/limits';
+import { touchPresence } from '../../../utils/extras';
 
-interface Body { callId?: unknown; after?: unknown }
+interface Body { callId?: unknown; after?: unknown; presence?: unknown }
 
 /*
  * One round trip of the call machinery, called by every signed-in browser every few seconds, and about
@@ -24,6 +25,8 @@ export default defineHandler(async (event) => {
   const callId = isUuid(body.callId) ? body.callId : null;
   const after = Number.isSafeInteger(body.after) && (body.after as number) >= 0 ? (body.after as number) : 0;
 
+  // presence: true (about every 30 seconds while Lune is on screen) marks the member online.
+  if (body.presence === true) await touchPresence(profile.id);
   await sql`select public.sweep_calls()`;
   if (callId) {
     await sql`
