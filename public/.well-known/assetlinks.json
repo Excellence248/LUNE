@@ -1,8 +1,0 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "app.vercel.lune_testapp.twa",
-        "sha256_cert_fingerprints": ["90:62:35:BC:C9:7B:BD:BB:B1:6A:67:9B:A9:15:AD:39:A0:35:85:37:EA:30:E0:A4:47:55:30:BF:7A:5C:C5:B6"]
-      }
-    }]
