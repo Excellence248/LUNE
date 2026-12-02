@@ -10,7 +10,14 @@ export default defineConfig(({ command }) => ({
     port: 8080,
   },
   // Nitro 3 defaults serverDir to false, which skips server/routes entirely.
-  plugins: [nitro({ serverDir: "./server", preset: command === "build" ? "vercel" : "node-server" }), dyadComponentTagger(), react()],
+  plugins: [nitro({
+    serverDir: "./server",
+    preset: command === "build" ? "vercel" : "node-server",
+    // Vercel's image service resizes uploaded pictures and avatars (see src/lib/images.ts), so phones
+    // don't decode full-size photos while scrolling. Keep the sizes in step with that file.
+    vercel: { config: { images: { sizes: [64, 128, 256, 640, 960, 1280], domains: [], formats: ["image/webp"], minimumCacheTTL: 2678400,
+      localPatterns: [{ pathname: "^/api/(?:media|avatars)/[0-9a-f-]+$" }] } } },
+  }), dyadComponentTagger(), react()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
