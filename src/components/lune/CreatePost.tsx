@@ -7,7 +7,8 @@ import type { Post } from '@/context/SocialContext';
 const POLL_LENGTHS: [number, string][] = [[1, '1 hour'], [6, '6 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days']];
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { MAX_VIDEO_BYTES, VIDEO_TYPES, useSocial, type PostPart } from '@/context/SocialContext';
+import { VIDEO_TYPES, useSocial, type PostPart } from '@/context/SocialContext';
+import { getMediaConfig } from '@/lib/mediaConfig';
 import { useWallet } from '@/context/WalletContext';
 import { showSuccess, showError } from '@/utils/toast';
 import { hasPostedFirst, markPostedFirst } from '@/lib/onboarding';
@@ -62,12 +63,13 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
   const filled = (draft: Draft, index: number) => !!(draft.content.trim() || draft.images.length || (index === 0 && video));
   const ready = pollReady && drafts.every(filled);
 
-  const handleVideo = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVideo = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     if (!VIDEO_TYPES.includes(file.type)) return showError('Choose an MP4, WebM or MOV video.');
-    if (file.size > MAX_VIDEO_BYTES) return showError('Videos must be 4 MB or smaller. Try a shorter clip.');
+    const { maxVideoBytes } = await getMediaConfig();
+    if (file.size > maxVideoBytes) return showError(`Videos must be ${Math.round(maxVideoBytes / 1048576)} MB or smaller. Try a shorter clip.`);
     setVideo(file);
   };
 
@@ -130,7 +132,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
   return (
     <div className="px-4 md:px-6 pt-5 pb-3">
       <input type="file" ref={fileInputRef} onChange={handleFiles} multiple accept={PICTURE_TYPES.join(',')} className="hidden" aria-label="Choose pictures" />
-      <input type="file" ref={videoInputRef} onChange={handleVideo} accept={VIDEO_TYPES.join(',')} className="hidden" aria-label="Choose a video" />
+      <input type="file" ref={videoInputRef} onChange={e => void handleVideo(e)} accept={VIDEO_TYPES.join(',')} className="hidden" aria-label="Choose a video" />
       {drafts.map((draft, index) => (
         <div key={draft.key} className="flex gap-3.5">
           <div className="flex flex-col items-center">
@@ -195,7 +197,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
               <div className="flex items-center gap-1">
                 <button type="button" disabled={posting || draft.images.length >= MAX_PICTURES || (index === 0 && !!video)} onClick={() => { pickFor.current = draft.key; fileInputRef.current?.click(); }} aria-label="Add pictures" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><ImageIcon size={18} /></button>
                 {draft.images.length > 0 && <span className="text-xs text-white/40 tabular-nums">{draft.images.length}/{MAX_PICTURES}</span>}
-                {index === 0 && <button type="button" disabled={posting || !!video || draft.images.length > 0} onClick={() => videoInputRef.current?.click()} aria-label="Add a video" title="Add a video (up to 4 MB)" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><Film size={18} /></button>}
+                {index === 0 && <button type="button" disabled={posting || !!video || draft.images.length > 0} onClick={() => videoInputRef.current?.click()} aria-label="Add a video" title="Add a video" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><Film size={18} /></button>}
                 {index === 0 && !poll && <button type="button" disabled={posting} onClick={() => setPoll({ options: ['', ''], hours: 24 })} aria-label="Add a poll" title="Add a poll" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><BarChart3 size={18} /></button>}
               </div>
               <span className="text-xs text-white/35 tabular-nums">{draft.content.length}/2000</span>

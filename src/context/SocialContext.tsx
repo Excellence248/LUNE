@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { api, orNull, uploadImage } from '@/lib/api';
+import { getMediaConfig } from '@/lib/mediaConfig';
 import { MAX_PICTURES, prepareImage, uploadPictures } from '@/lib/images';
 import { useWallet } from '@/context/WalletContext';
 import { useAccountNotifications } from '@/hooks/useAccountNotifications';
@@ -103,7 +104,7 @@ export interface ReportTarget {
 export interface PostPart { content: string; images: File[]; /** Only on the first part. */ video?: File | null }
 
 export const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
-export const MAX_VIDEO_BYTES = 4 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 4 * 1024 * 1024; // the baseline; the server allows more once large videos are on (see mediaConfig)
 
 interface SocialContextType {
   posts: Post[];
@@ -302,12 +303,15 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
       if (index > 0 && part.video) throw new Error('Only the first post of a thread can have a video.');
       if (part.video && part.images.length) throw new Error('A post can have pictures or a video, not both.');
       if (part.video && !VIDEO_TYPES.includes(part.video.type)) throw new Error('Choose an MP4, WebM or MOV video.');
-      if (part.video && part.video.size > MAX_VIDEO_BYTES) throw new Error('Videos must be 4 MB or smaller.');
       if (!part.content.trim() && !part.images.length && !part.video) throw new Error(`Write something or attach a picture${label}.`);
     });
     if (postingUsers.current.has(author)) throw new Error('Your post is already being saved.');
     postingUsers.current.add(author);
     try {
+      if (parts[0].video) {
+        const { maxVideoBytes } = await getMediaConfig();
+        if (parts[0].video.size > maxVideoBytes) throw new Error(`Videos must be ${Math.round(maxVideoBytes / 1048576)} MB or smaller.`);
+      }
       const files = await Promise.all(parts.flatMap(part => part.images).map(prepareImage));
       let done = 0;
       options.onProgress?.(0, files.length);
