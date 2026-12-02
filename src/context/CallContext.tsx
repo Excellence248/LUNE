@@ -8,8 +8,8 @@ import { useWallet } from '@/context/WalletContext';
  * One-to-one voice and video calls. Audio and video go straight between the two browsers (WebRTC); the
  * server only keeps the call record and passes the small connection messages (offer, answer, ICE
  * candidates), which each browser polls for: every few seconds while idle (to notice incoming calls) and
- * about once a second while on a call. Strict networks need a TURN server: set VITE_TURN_URL, _USERNAME
- * and _CREDENTIAL, as for Spaces.
+ * about once a second while on a call. Strict networks (mobile data, most Wi-Fi) need a TURN relay: the
+ * server hands out short-lived Cloudflare TURN credentials from /api/calls/ice, as for Spaces.
  */
 
 export type CallKind = 'audio' | 'video';
@@ -45,9 +45,9 @@ interface CallContextValue {
   toggleCamera: () => void;
 }
 
-const iceServers: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
-const turn = import.meta.env.VITE_TURN_URL as string | undefined;
-if (turn) iceServers.push({ urls: turn, username: import.meta.env.VITE_TURN_USERNAME as string | undefined, credential: import.meta.env.VITE_TURN_CREDENTIAL as string | undefined });
+const STUN: RTCIceServer[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+// Fetched alongside the microphone, so it adds no wait. STUN alone if the server can't give TURN.
+const loadIceServers = () => api<{ iceServers: RTCIceServer[] }>('/api/calls/ice').then(r => (r.iceServers?.length ? r.iceServers : STUN)).catch(() => STUN);
 
 const CallContext = createContext<CallContextValue | undefined>(undefined);
 
@@ -107,6 +107,7 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
   const remoteRef = useRef<MediaStream | null>(null);
   const afterRef = useRef(0);
   const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
+  const iceRef = useRef<RTCIceServer[]>(STUN);
   const signalQueue = useRef<Promise<unknown>>(Promise.resolve());
   const polling = useRef(false);
   const failures = useRef(0);
@@ -151,7 +152,7 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const createPeer = () => {
-    const pc = new RTCPeerConnection({ iceServers });
+    const pc = new RTCPeerConnection({ iceServers: iceRef.current });
     localRef.current?.getTracks().forEach(track => pc.addTrack(track, localRef.current as MediaStream));
     pc.ontrack = event => {
       const stream = remoteRef.current ?? new MediaStream();
@@ -292,8 +293,10 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
     if (callRef.current || busy) { toast('You’re already on a call.'); return; }
     setBusy(true);
     try {
+      const ice = loadIceServers();
       const stream = await getMedia(kind);
       localRef.current = stream;
+      iceRef.current = await ice;
       try {
         const created = await api<CallInfo>('/api/calls', { method: 'POST', body: { to: peer.id, kind } });
         afterRef.current = 0;
@@ -321,8 +324,10 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
     setBusy(true);
     try {
       let stream: MediaStream;
+      const ice = loadIceServers();
       try {
         stream = await getMedia(current.kind);
+        iceRef.current = await ice;
       } catch (error) {
         // No microphone: tell the caller it was declined rather than leaving them ringing.
         await api(`/api/calls/${current.id}/answer`, { method: 'POST', body: { accept: false } }).catch(() => undefined);
