@@ -308,7 +308,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
   if (deleted) return null;
 
   return (
-    <article className="lune-spot lune-spot--soft px-4 md:px-6 py-4 hover:bg-white/[0.015] transition-colors">
+    <article className="lune-spot lune-spot--soft px-4 md:px-6 py-4 hover:bg-white/[0.015] transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_420px]">
       {openPicture && <Lightbox images={[openPicture]} start={0} onClose={() => setOpenPicture(null)} />}
       {pinned && post.pinned !== undefined && (
         <p className="mb-2 ml-7 flex items-center gap-2 text-xs font-medium text-white/40"><Pin size={13} className="text-lune-300" />Pinned</p>

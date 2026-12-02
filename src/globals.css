@@ -818,4 +818,10 @@ html.light[data-custom-bg] .lune-space { opacity: 1; }
   html:not(.light) .glass-strong { background: linear-gradient(145deg, hsl(266 40% 17% / 0.97), hsl(262 42% 11% / 0.97)); }
   html:not(.light) .glass-bar { background: hsl(262 42% 8% / 0.95); }
   html:not(.light) .glass-soft { background: linear-gradient(145deg, hsl(262 26% 14% / 0.92), hsl(262 30% 10% / 0.92)); }
+  /* Page switches: a short fade and lift, without blurring the whole page on every frame. */
+  .lune-page-enter { animation: lune-page-in-touch 0.25s ease-out both; }
+}
+@keyframes lune-page-in-touch {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }

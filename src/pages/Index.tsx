@@ -13,6 +13,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useSocial } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
 
+const FEED_STEP = 10;
+
 const PostSkeleton = () => (
   <div className="p-5 md:px-6 flex gap-3.5 animate-pulse">
     <div className="h-11 w-11 rounded-full glass-soft" />
@@ -60,14 +62,21 @@ const Index = () => {
     }
   };
 
-  // Older posts load by themselves as the end of the list comes into view.
+  // Cards go on screen ten at a time: building all of a page's posts at once froze phones for
+  // seconds whenever the feed opened. More cards, then older posts, come as the end comes into view.
+  const [shown, setShown] = useState(FEED_STEP);
+  useEffect(() => setShown(FEED_STEP), [tab]);
+  const moreHere = shown < posts.length;
   useEffect(() => {
     const node = sentinel.current;
-    if (!node || !hasMore) return;
-    const observer = new IntersectionObserver(entries => { if (entries[0].isIntersecting) void loadMore(); }, { rootMargin: '600px' });
+    if (!node || !(moreHere || hasMore)) return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries[0].isIntersecting) return;
+      if (moreHere) setShown(count => count + FEED_STEP); else void loadMore();
+    }, { rootMargin: '600px' });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, loadMore, allPosts.length]);
+  }, [hasMore, loadMore, allPosts.length, moreHere, shown]);
 
   return (
     <Layout noPadding className="flex justify-center gap-8 xl:px-8">
@@ -120,7 +129,7 @@ const Index = () => {
         {feedError && posts.length > 0 && <div className="mx-4 my-3 space-y-2 rounded-xl border border-amber-400/20 bg-amber-400/10 p-3 md:mx-6"><p role="alert" className="text-sm text-amber-200">{feedError}</p><button onClick={handleRefresh} disabled={refreshing} className="text-sm font-semibold text-amber-100 disabled:opacity-50">{refreshing ? 'Retrying…' : 'Retry refresh'}</button></div>}
         <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
           {posts.length ? (
-            posts.map(post => <FeedCard key={post.id} post={post} />)
+            posts.slice(0, shown).map(post => <FeedCard key={post.id} post={post} />)
           ) : loading ? (
             <div role="status" aria-label="Loading posts">
               <PostSkeleton />
@@ -142,7 +151,9 @@ const Index = () => {
             </EmptyState>
           )}
         </div>
-        {hasMore && <div ref={sentinel} className="p-5 flex justify-center"><button onClick={loadMore} disabled={loadingMore || refreshing} className="lune-btn h-9">{loadingMore ? 'Loading…' : 'Load older posts'}</button></div>}
+        {(moreHere || hasMore) && <div ref={sentinel} className="p-5 flex justify-center">{moreHere
+          ? <button onClick={() => setShown(count => count + FEED_STEP)} className="lune-btn h-9">Show more posts</button>
+          : <button onClick={loadMore} disabled={loadingMore || refreshing} className="lune-btn h-9">{loadingMore ? 'Loading…' : 'Load older posts'}</button>}</div>}
       </div>
       <TrendingSidebar />
     </Layout>
