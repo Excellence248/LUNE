@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { gesture } from '@/lib/gestures';
 
 const TRIGGER = 72;
 const MAX = 110;
@@ -38,12 +39,12 @@ const PullToRefresh = ({ onRefresh }: { onRefresh: () => Promise<unknown> | void
     const end = async () => {
       if (!start.current) return;
       start.current = null;
-      const reached = live.current >= TRIGGER;
+      const reached = live.current >= gesture(TRIGGER);
       live.current = 0;
       if (!reached) { setPull(0); return; }
       busy.current = true;
       setRefreshing(true);
-      setPull(TRIGGER * 0.75);
+      setPull(gesture(TRIGGER) * 0.75);
       navigator.vibrate?.(10);
       try { await handler.current(); } catch { /* the page shows its own error */ }
       finally { busy.current = false; setRefreshing(false); setPull(0); }
@@ -61,7 +62,7 @@ const PullToRefresh = ({ onRefresh }: { onRefresh: () => Promise<unknown> | void
   }, []);
 
   if (!pull && !refreshing) return null;
-  const ready = pull >= TRIGGER || refreshing;
+  const ready = pull >= gesture(TRIGGER) || refreshing;
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex justify-center" style={{ transform: `translateY(${Math.max(8, pull)}px)`, transition: start.current ? 'none' : 'transform 0.25s ease-out' }}>
       <span className={cn('flex h-10 w-10 items-center justify-center rounded-full border shadow-lg backdrop-blur-xl transition-colors', ready ? 'border-lune-300/60 bg-lune-500/80 text-white' : 'border-white/15 bg-popover/90 text-white/70')}>

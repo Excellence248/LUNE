@@ -27,6 +27,7 @@ import { ApiError, api, uploadChatImage, uploadVoice } from '@/lib/api';
 import { DEFAULT_CHAT_PRESET, DOODLES_URL, backgroundCss, useAppearance, useIsPortrait } from '@/lib/appearance';
 import { displayNameOf } from '@/lib/names';
 import { cn } from '@/lib/utils';
+import { gesture } from '@/lib/gestures';
 
 interface Conversation {
   user_id: string;
@@ -355,7 +356,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, active: false, dx: 0, armed: false };
     // Holding a message opens its menu, like on WhatsApp.
     stopHold();
-    hold.current = setTimeout(() => { hold.current = null; drag.current.id = -1; navigator.vibrate?.(15); setMenu(true); }, HOLD_MS);
+    hold.current = setTimeout(() => { hold.current = null; drag.current.id = -1; navigator.vibrate?.(15); setMenu(true); }, gesture(HOLD_MS));
   };
   const move = (event: ReactPointerEvent<HTMLDivElement>) => {
     const state = drag.current;
@@ -373,7 +374,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
       setDragging(true);
     }
     state.dx = Math.max(0, Math.min(dx, 110));
-    const nowArmed = state.dx >= REPLY_SWIPE;
+    const nowArmed = state.dx >= gesture(REPLY_SWIPE);
     if (nowArmed !== state.armed) { state.armed = nowArmed; setArmed(nowArmed); if (nowArmed) navigator.vibrate?.(10); }
     setOffset(state.dx * 0.85);
   };
@@ -381,7 +382,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
     stopHold();
     const state = drag.current;
     if (state.id !== event.pointerId) return;
-    const triggered = state.active && state.dx >= REPLY_SWIPE && event.type !== 'pointercancel';
+    const triggered = state.active && state.dx >= gesture(REPLY_SWIPE) && event.type !== 'pointercancel';
     state.id = -1;
     setDragging(false);
     setArmed(false);
