@@ -35,8 +35,10 @@ const CosmicFX = () => {
     [],
   );
 
-  // Spotlight + tilt, delegated so every card on every page gets it for free.
+  // Spotlight + tilt, delegated so every card on every page gets it for free. Hover effects only: on a
+  // touch screen they found and measured the card under the finger on every move, while scrolling.
   useEffect(() => {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     let tilted: HTMLElement | null = null;
 
     const resetTilt = () => {

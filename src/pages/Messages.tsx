@@ -1,11 +1,13 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCheck, ChevronDown, Copy, CornerUpLeft, ImagePlus, Loader2, MessageCircle, Mic, MoreHorizontal, Palette, Phone, Search, SendHorizontal, Smile, Trash2, Video, X } from 'lucide-react';
+import { Archive, ArrowLeft, BellOff, Check, CheckCheck, ChevronDown, Copy, CornerUpLeft, EllipsisVertical, Forward, ImagePlus, Loader2, MessageCircle, Mic, MoreHorizontal, Palette, Pencil, Phone, Pin, Search, SendHorizontal, Smile, Star, Trash2, Video, X } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import ShareToChat from '@/components/lune/ShareToChat';
 import ConfirmDialog, { type Confirm } from '@/components/lune/ConfirmDialog';
 import { Lightbox } from '@/components/lune/ImageGrid';
 import { prepareImage, PICTURE_TYPES } from '@/lib/images';
-import { showError } from '@/utils/toast';
+import { showError, showSuccess } from '@/utils/toast';
 import { differenceInDays, format, isSameDay, isToday, isYesterday } from 'date-fns';
 import Layout from '@/components/lune/Layout';
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
@@ -27,6 +29,7 @@ import { ApiError, api, uploadChatImage, uploadVoice } from '@/lib/api';
 import { DEFAULT_CHAT_PRESET, DOODLES_URL, backgroundCss, useAppearance, useIsPortrait } from '@/lib/appearance';
 import { displayNameOf } from '@/lib/names';
 import { cn } from '@/lib/utils';
+import { gesture } from '@/lib/gestures';
 
 interface Conversation {
   user_id: string;
@@ -38,6 +41,8 @@ interface Conversation {
   last_at: string;
   last_read?: boolean;
   unread: number;
+  /** Your own settings for this chat (only you see them). */
+  pinned?: boolean; muted?: boolean; archived?: boolean;
 }
 
 interface ThreadMember { id: string; username: string; display_name: string; avatar_url: string; blocked: boolean }
@@ -52,10 +57,24 @@ interface ThreadMessage {
   voice_id?: string | null; duration_ms?: number | null; peaks?: number[] | null;
   /** Replies only: the message this one answers, with its text and author (empty text + reply_voice = a voice message). */
   reply_to_id?: string | null; reply_sender_id?: string | null; reply_content?: string | null; reply_voice?: boolean;
+  /** Set when the sender edited the text; forwarded copies are labelled. */
+  edited_at?: string | null; forwarded?: boolean;
 }
-interface Features { voice: boolean; replies: boolean; images?: boolean; deletes?: boolean; reactions?: boolean }
+interface Features { voice: boolean; replies: boolean; images?: boolean; deletes?: boolean; reactions?: boolean; edits?: boolean }
+interface Presence { typing: boolean; online: boolean; last_seen_at: string | null }
+interface ChatSettings { pinned: boolean; muted: boolean; archived: boolean }
+interface StarredItem { id: string; content: string; created_at: string; sender_id: string; peer_id: string; username: string; display_name: string; avatar_url: string }
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥'];
-interface ThreadData { member: ThreadMember; messages: ThreadMessage[]; features: Features; unreadIds: string[] }
+interface ThreadData { member: ThreadMember; messages: ThreadMessage[]; features: Features; unreadIds: string[]; presence?: Presence | null; starredIds?: string[]; settings?: ChatSettings | null }
+const EDIT_WINDOW_MS = 15 * 60 * 1000;
+
+/** "last seen 14:03" (today), "last seen yesterday 14:03", like WhatsApp but short enough for a phone header. */
+const lastSeenLabel = (iso: string) => {
+  const date = new Date(iso);
+  if (isToday(date)) return `last seen ${format(date, 'p')}`;
+  if (isYesterday(date)) return `last seen yesterday ${format(date, 'p')}`;
+  return `last seen ${format(date, differenceInDays(new Date(), date) < 7 ? "EEEE 'at' p" : 'd MMM yyyy')}`;
+};
 
 const MAX_LENGTH = 2000;
 const EMOJIS = ['😀', '😂', '🥰', '😍', '😘', '😎', '🤩', '🥳', '😭', '😡', '🤔', '😴', '👍', '👎', '🙏', '👏', '🙌', '🤝', '👀', '🔥', '💜', '❤️', '💯', '🎉', '🌙', '⭐', '✨', '💫', '🌠', '🚀', '🪐', '☄️', '🌌', '🛸', '👽', '🧑‍🚀'];
@@ -134,12 +153,23 @@ const ConversationList = ({ conversations, loading, error, activeUsername, myId,
 }) => {
   const { searchUsers } = useSocial();
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'starred' | 'archived'>('all');
+  const [starred, setStarred] = useState<StarredItem[] | null>(null);
   const [results, setResults] = useState<PublicProfile[]>([]);
   const [searching, setSearching] = useState(false);
   const term = query.trim().replace(/^@/, '');
-  const unreadCount = conversations.filter(conversation => conversation.unread > 0).length;
-  const shown = filter === 'unread' ? conversations.filter(conversation => conversation.unread > 0) : conversations;
+  const unreadCount = conversations.filter(conversation => conversation.unread > 0 && !conversation.archived).length;
+  const archivedCount = conversations.filter(conversation => conversation.archived).length;
+  // Archived chats leave the main list (and Unread) until you unarchive them, like WhatsApp.
+  const shown = filter === 'archived' ? conversations.filter(conversation => conversation.archived)
+    : conversations.filter(conversation => !conversation.archived && (filter !== 'unread' || conversation.unread > 0));
+
+  useEffect(() => {
+    if (filter !== 'starred') return;
+    let active = true;
+    api<{ items: StarredItem[] }>('/api/messages/starred').then(data => { if (active) setStarred(data.items); }).catch(() => { if (active) setStarred([]); });
+    return () => { active = false; };
+  }, [filter]);
 
   useEffect(() => {
     if (!term) { setResults([]); setSearching(false); return; }
@@ -171,7 +201,7 @@ const ConversationList = ({ conversations, loading, error, activeUsername, myId,
         </div>
         {!term && (
           <div role="tablist" aria-label="Filter conversations" className="mt-3 flex gap-1.5">
-            {([['all', 'All'], ['unread', 'Unread']] as const).map(([value, label]) => (
+            {([['all', 'All'], ['unread', 'Unread'], ['starred', 'Starred'], ...(archivedCount || filter === 'archived' ? [['archived', `Archived ${archivedCount}`]] as const : [])] as const).map(([value, label]) => (
               <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => setFilter(value)}
                 className={cn('rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors', filter === value ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white/80')}>
                 {label}{value === 'unread' && unreadCount > 0 && <span className="ml-1.5 rounded-full bg-lune-500 px-1.5 text-[11px] font-semibold text-snow">{unreadCount}</span>}
@@ -204,6 +234,26 @@ const ConversationList = ({ conversations, loading, error, activeUsername, myId,
           </ul>
         ) : error ? (
           <div className="space-y-3 p-4"><p role="alert" className="text-sm text-red-200">{error}</p><Button size="sm" variant="outline" onClick={onRetry}>Try again</Button></div>
+        ) : filter === 'starred' ? (
+          starred === null ? <p className="flex items-center gap-2 px-6 py-6 text-sm text-white/50"><Loader2 className="h-4 w-4 animate-spin" />Loading starred messages…</p>
+          : starred.length ? (
+            <ul aria-label="Starred messages" className="space-y-0.5 px-2">
+              {starred.map(item => (
+                <li key={item.id}>
+                  <Link to={`/messages/${encodeURIComponent(item.username)}?m=${item.id}`} className="flex items-start gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-white/[0.07]">
+                    <Person member={item} size="h-10 w-10" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <p className="min-w-0 flex-1 truncate text-[14px] font-semibold">{item.sender_id === myId ? <>You<span className="font-normal text-white/45"> · to {displayNameOf(item)}</span></> : displayNameOf(item)}</p>
+                        <time dateTime={item.created_at} className="shrink-0 text-xs text-white/40">{listTime(item.created_at)}</time>
+                      </div>
+                      <p className="line-clamp-2 text-[14px] text-white/70"><Star size={11} className="mr-1 inline fill-amber-300 text-amber-300" aria-hidden />{item.content}</p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="px-6 py-10 text-center text-sm leading-relaxed text-white/45">No starred messages. Hold a message and tap Star to keep it here.</p>
         ) : shown.length ? (
           <ul aria-label="Conversations" className="space-y-0.5 px-2">
             {shown.map(conversation => {
@@ -219,6 +269,8 @@ const ConversationList = ({ conversations, loading, error, activeUsername, myId,
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
                         <p className="min-w-0 flex-1 truncate text-[16px] font-semibold leading-tight">{displayNameOf(conversation)} <VerifiedBadge username={conversation.username} /></p>
+                        {conversation.muted && <BellOff size={13} className="shrink-0 text-white/40" aria-label="Muted" />}
+                        {conversation.pinned && <Pin size={13} className="shrink-0 rotate-45 text-white/45" aria-label="Pinned" />}
                         <time dateTime={conversation.last_at} className={cn('shrink-0 text-xs', active ? 'text-white/80' : conversation.unread ? 'font-medium text-lune-300' : 'text-white/40')}>{listTime(conversation.last_at)}</time>
                       </div>
                       <div className="mt-0.5 flex items-center gap-2">
@@ -237,7 +289,7 @@ const ConversationList = ({ conversations, loading, error, activeUsername, myId,
           </ul>
         ) : (
           <p className="px-6 py-10 text-center text-sm leading-relaxed text-white/45">
-            {filter === 'unread' ? 'No unread messages. You’re all caught up ✨' : 'No conversations yet. Search for someone above, or open a profile and tap Message.'}
+            {filter === 'unread' ? 'No unread messages. You’re all caught up ✨' : filter === 'archived' ? 'No archived chats.' : 'No conversations yet. Search for someone above, or open a profile and tap Message.'}
           </p>
         )}
       </div>
@@ -257,7 +309,7 @@ const dayLabel = (iso: string) => {
 };
 
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
-const signatureOf = (list: ThreadMessage[]) => list.map(message => `${message.id}:${message.read_at ? 1 : 0}:${message.deleted ? 1 : 0}:${(message.reactions ?? []).map(reaction => reaction.user_id.slice(0, 4) + reaction.emoji).join('')}`).join(',');
+const signatureOf = (list: ThreadMessage[]) => list.map(message => `${message.id}:${message.read_at ? 1 : 0}:${message.deleted ? 1 : 0}:${message.edited_at ?? ''}:${(message.reactions ?? []).map(reaction => reaction.user_id.slice(0, 4) + reaction.emoji).join('')}`).join(',');
 
 // Web addresses in a message become links (http and https only).
 const URL_PATTERN = /(https?:\/\/[^\s<>"']+)/g;
@@ -292,6 +344,9 @@ interface RowProps {
   canReply: boolean; canReact: boolean; canDelete: boolean; myId: string; peerName: string; flash: boolean;
   onReply: (message: ThreadMessage) => void; onJump: (id: string) => void;
   onReact: (message: ThreadMessage, emoji: string) => void; onDelete: (message: ThreadMessage) => void; onOpenImage: (message: ThreadMessage) => void;
+  /** Star, forward and edit (needs the social extras migration). */
+  starred: boolean; canExtras: boolean;
+  onStar: (message: ThreadMessage) => void; onForward: (message: ThreadMessage) => void; onEdit: (message: ThreadMessage) => void;
 }
 
 /**
@@ -299,7 +354,7 @@ interface RowProps {
  * reply, copy, delete); with a mouse, use the buttons that appear beside it. Tapping a quote jumps to
  * the message it answers.
  */
-const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAllowed, canReact: reactAllowed, canDelete, myId, peerName, flash, onReply, onJump, onReact, onDelete, onOpenImage }: RowProps) => {
+const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAllowed, canReact: reactAllowed, canDelete, myId, peerName, flash, onReply, onJump, onReact, onDelete, onOpenImage, starred, canExtras, onStar, onForward, onEdit }: RowProps) => {
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -318,12 +373,20 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
   const voice = !deleted && message.kind === 'voice' && !!message.voice_id;
   const picture = !deleted && message.kind === 'image' && !!message.image_id;
   const copyable = !deleted && !voice && !!message.content;
-  const hasMenu = canReply || canReact || mayDelete || copyable;
+  const canStar = canExtras && !deleted;
+  const canForward = canExtras && !deleted && (message.kind === 'text' || picture);
+  // Your own text messages can be edited for 15 minutes, like WhatsApp.
+  const mayEdit = canExtras && mine && !deleted && message.kind === 'text' && Date.now() - new Date(message.created_at).getTime() < EDIT_WINDOW_MS;
+  const hasMenu = canReply || canReact || mayDelete || copyable || canStar;
+  // Room kept at the end of the text for the time (and "edited", the star, the ticks) to sit in.
+  const metaRoom = `${(mine ? 4.6 : 3.4) + (message.edited_at ? 2.7 : 0) + (starred ? 0.9 : 0)}rem`;
   const bare = !deleted && !voice && !picture && !message.reply_to_id && isEmojiOnly(message.content);
   const hasQuote = !deleted && !!message.reply_to_id && (message.reply_voice || message.reply_image || message.reply_deleted || message.reply_content != null);
   const time = format(new Date(message.created_at), 'p');
   const meta = (
     <span className={cn('flex items-center gap-1 text-[11px] leading-none', bare ? 'text-white/60' : mine ? 'text-white/75' : 'text-white/45')} title={new Date(message.created_at).toLocaleString()}>
+      {starred && !deleted && <Star size={10} className="fill-current" aria-label="Starred" />}
+      {message.edited_at && !deleted && <span>edited</span>}
       {time}{mine && !deleted && <Ticks read={!!message.read_at} />}
     </span>
   );
@@ -355,7 +418,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, active: false, dx: 0, armed: false };
     // Holding a message opens its menu, like on WhatsApp.
     stopHold();
-    hold.current = setTimeout(() => { hold.current = null; drag.current.id = -1; navigator.vibrate?.(15); setMenu(true); }, HOLD_MS);
+    hold.current = setTimeout(() => { hold.current = null; drag.current.id = -1; navigator.vibrate?.(15); setMenu(true); }, gesture(HOLD_MS));
   };
   const move = (event: ReactPointerEvent<HTMLDivElement>) => {
     const state = drag.current;
@@ -373,7 +436,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
       setDragging(true);
     }
     state.dx = Math.max(0, Math.min(dx, 110));
-    const nowArmed = state.dx >= REPLY_SWIPE;
+    const nowArmed = state.dx >= gesture(REPLY_SWIPE);
     if (nowArmed !== state.armed) { state.armed = nowArmed; setArmed(nowArmed); if (nowArmed) navigator.vibrate?.(10); }
     setOffset(state.dx * 0.85);
   };
@@ -381,7 +444,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
     stopHold();
     const state = drag.current;
     if (state.id !== event.pointerId) return;
-    const triggered = state.active && state.dx >= REPLY_SWIPE && event.type !== 'pointercancel';
+    const triggered = state.active && state.dx >= gesture(REPLY_SWIPE) && event.type !== 'pointercancel';
     state.id = -1;
     setDragging(false);
     setArmed(false);
@@ -396,7 +459,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
   const actions = hasMenu && (
     <div className={cn('flex shrink-0 items-center gap-0.5 self-center [@media(pointer:coarse)]:hidden opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100', mine ? 'order-first' : 'order-last')}>
       {canReply && <button type="button" onClick={() => onReply(message)} aria-label="Reply" title="Reply" className="tg-pill flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:text-white"><CornerUpLeft size={15} /></button>}
-      <button type="button" onClick={() => setMenu(true)} aria-label="More: react, copy, delete" title="More" className="tg-pill flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:text-white"><MoreHorizontal size={16} /></button>
+      <button type="button" onClick={() => setMenu(true)} aria-label="More: react, star, forward, copy, delete" title="More" className="tg-pill flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:text-white"><MoreHorizontal size={16} /></button>
     </div>
   );
 
@@ -437,6 +500,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
           </div>
         ) : (
           <div className={cn(bubbleShape, voice ? 'px-3 pb-1.5 pt-2.5' : picture ? 'p-1' : 'selectable whitespace-pre-wrap break-words px-3 pb-[7px] pt-[7px] text-[15.5px] leading-[1.35]')}>
+            {message.forwarded && <span className={cn('flex items-center gap-1 text-[12.5px] italic leading-tight text-white/55', picture ? 'px-2 pb-1 pt-1' : 'pb-0.5')}><Forward size={12} aria-hidden />Forwarded</span>}
             {quote}
             {voice ? (
               <>
@@ -452,7 +516,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
                 {message.content && (
                   <p className="selectable whitespace-pre-wrap break-words px-2 pb-1 pt-1.5 text-[15.5px] leading-[1.35]">
                     {renderText(message.content)}
-                    <span aria-hidden className={cn('inline-block h-0', mine ? 'w-[4.6rem]' : 'w-[3.4rem]')} />
+                    <span aria-hidden className="inline-block h-0" style={{ width: metaRoom }} />
                     <span className="absolute bottom-[7px] right-3">{meta}</span>
                   </p>
                 )}
@@ -461,7 +525,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
               <>
                 {renderText(message.content)}
                 {/* Reserves room at the end of the last line; the time sits in it, bottom right. */}
-                <span aria-hidden className={cn('inline-block h-0', mine ? 'w-[4.6rem]' : 'w-[3.4rem]')} />
+                <span aria-hidden className="inline-block h-0" style={{ width: metaRoom }} />
                 <span className="absolute bottom-[5px] right-2.5">{meta}</span>
               </>
             )}
@@ -482,9 +546,12 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
                 })}
               </div>
             )}
-            <div className="flex border-t border-white/10 first:border-t-0">
+            <div className="grid grid-cols-3 border-t border-white/10 first:border-t-0">
               {canReply && <button role="menuitem" type="button" onClick={() => { setMenu(false); onReply(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><CornerUpLeft size={15} />Reply</button>}
               {copyable && <button role="menuitem" type="button" onClick={() => { setMenu(false); void copy(); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Copy size={14} />Copy</button>}
+              {canStar && <button role="menuitem" type="button" onClick={() => { setMenu(false); onStar(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Star size={14} className={starred ? 'fill-amber-300 text-amber-300' : undefined} />{starred ? 'Unstar' : 'Star'}</button>}
+              {canForward && <button role="menuitem" type="button" onClick={() => { setMenu(false); onForward(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Forward size={14} />Forward</button>}
+              {mayEdit && <button role="menuitem" type="button" onClick={() => { setMenu(false); onEdit(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Pencil size={14} />Edit</button>}
               {mayDelete && <button role="menuitem" type="button" onClick={() => { setMenu(false); onDelete(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-red-300 active:bg-white/10"><Trash2 size={14} />Delete</button>}
             </div>
           </div>
@@ -507,13 +574,15 @@ const ThreadSkeleton = () => (
 interface ComposerProps {
   peerId: string; myId: string; name: string; features: Features;
   replyTo: ThreadMessage | null; onCancelReply: () => void; onSent: (message: ThreadMessage) => void;
+  /** A message of yours being edited: its text goes in the box and Send saves the change. */
+  editing: ThreadMessage | null; onCancelEdit: () => void; onEdited: (message: ThreadMessage) => void;
 }
 
 /**
  * The message box. It owns what you are typing and the voice recorder, so each keystroke (and each
  * tick of a recording) re-renders only this box, never the whole conversation.
  */
-const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, onSent }: ComposerProps) => {
+const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, onSent, editing, onCancelEdit, onEdited }: ComposerProps) => {
   const recorder = useVoiceRecorder();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -529,6 +598,22 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
 
   // Starting a reply puts the cursor in the box.
   useEffect(() => { if (replyTo) { setEmojiOpen(false); box.current?.focus(); } }, [replyTo]);
+  // Editing puts the message's text in the box; finishing (or cancelling) empties it.
+  useEffect(() => {
+    setDraft(editing ? editing.content : '');
+    if (editing) { setEmojiOpen(false); setPicture(null); requestAnimationFrame(() => { const el = box.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }); }
+  }, [editing]);
+
+  // "typing…" for the other member: sent at most every 4 seconds while you type, cleared when you stop.
+  const typingAt = useRef(0);
+  const signalTyping = useCallback((typing: boolean) => {
+    if (!features.edits) return;
+    if (typing && Date.now() - typingAt.current < 4000) return;
+    if (!typing && !typingAt.current) return;
+    typingAt.current = typing ? Date.now() : 0;
+    void api(`/api/messages/${peerId}/typing`, { method: 'POST', body: { typing } }).catch(() => undefined);
+  }, [features.edits, peerId]);
+  useEffect(() => () => signalTyping(false), [signalTyping]);
 
   // The box grows with what you type, up to about five lines. Done in a frame callback so typing is never blocked.
   useEffect(() => {
@@ -549,7 +634,13 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
     setSending(true);
     setSendError('');
     setEmojiOpen(false);
+    signalTyping(false);
     try {
+      if (editing) {
+        onEdited(await api<ThreadMessage>(`/api/message/${editing.id}`, { method: 'PATCH', body: { content } }));
+        onCancelEdit();
+        return;
+      }
       if (picture) {
         // A picture goes with whatever is typed as its caption.
         onSent(await uploadChatImage<ThreadMessage>(peerId, await prepareImage(picture), content, replyId));
@@ -611,7 +702,7 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Escape') { if (replyTo) onCancelReply(); else setEmojiOpen(false); return; }
+    if (event.key === 'Escape') { if (editing) onCancelEdit(); else if (replyTo) onCancelReply(); else setEmojiOpen(false); return; }
     // Phone keyboards report Enter as a new line while composing; only a real Enter (not mid-word) sends.
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); void send(); }
   };
@@ -621,7 +712,17 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
   return (
     <form onSubmit={send} className="relative px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
       {problem && <p role="alert" className="mb-2 rounded-2xl border border-red-400/25 bg-red-500/20 px-3.5 py-2 text-sm text-red-100 backdrop-blur">{problem}</p>}
-      {replyTo && features.replies && !recorder.recording && (
+      {editing && (
+        <div className="tg-pill mb-2 flex items-center gap-3 rounded-2xl py-2 pl-3 pr-2">
+          <Pencil className="h-4 w-4 shrink-0 text-lune-300" aria-hidden />
+          <div className="min-w-0 flex-1 border-l-[3px] border-lune-300 pl-2.5">
+            <p className="truncate text-[13px] font-semibold text-lune-300">Editing message</p>
+            <p className="truncate text-[13px] text-white/70">{editing.content}</p>
+          </div>
+          <button type="button" onClick={onCancelEdit} aria-label="Cancel editing" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"><X size={17} /></button>
+        </div>
+      )}
+      {replyTo && !editing && features.replies && !recorder.recording && (
         <div className="tg-pill mb-2 flex items-center gap-3 rounded-2xl py-2 pl-3 pr-2">
           <CornerUpLeft className="h-4 w-4 shrink-0 text-lune-300" aria-hidden />
           <div className="min-w-0 flex-1 border-l-[3px] border-lune-300 pl-2.5">
@@ -662,12 +763,12 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
           <div className="tg-pill flex min-h-[2.75rem] min-w-0 flex-1 items-center rounded-[1.4rem] px-4 transition-shadow focus-within:shadow-[0_0_0_2px_rgba(192,132,252,0.45)]">
             {/* 16px: smaller text makes iPhones zoom the whole page when the box is tapped. */}
             <textarea
-              ref={box} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={onKeyDown}
+              ref={box} value={draft} onChange={event => { setDraft(event.target.value); if (!editing) signalTyping(!!event.target.value.trim()); }} onKeyDown={onKeyDown}
               maxLength={MAX_LENGTH} rows={1} disabled={sending} enterKeyHint="send" autoComplete="off" autoCorrect="on" autoCapitalize="sentences" spellCheck
-              aria-label={`Message ${name}`} placeholder={replyTo ? 'Write your reply' : 'Message'}
+              aria-label={editing ? 'Edit your message' : `Message ${name}`} placeholder={editing ? 'Edit your message' : replyTo ? 'Write your reply' : 'Message'}
               className="max-h-[132px] min-h-[2.25rem] w-full resize-none bg-transparent py-[9px] text-[16px] leading-snug text-white outline-none placeholder:text-white/45 disabled:opacity-60"
             />
-            {features.images && (
+            {features.images && !editing && (
               <>
                 <input ref={fileInput} type="file" accept={PICTURE_TYPES.join(',')} onChange={pickPicture} className="hidden" aria-label="Choose a picture" />
                 <button type="button" onClick={() => fileInput.current?.click()} disabled={sending} aria-label="Send a picture" title="Send a picture" className="-mr-2 ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/65 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"><ImagePlus size={20} /></button>
@@ -675,10 +776,10 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
             )}
           </div>
           {draft.trim() || picture ? (
-            <CircleButton type="submit" label="Send message" disabled={sending} className="bg-lune-500 text-snow hover:bg-lune-600">
-              {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <SendHorizontal size={19} />}
+            <CircleButton type="submit" label={editing ? 'Save edit' : 'Send message'} disabled={sending} className="bg-lune-500 text-snow hover:bg-lune-600">
+              {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : editing ? <Check size={19} /> : <SendHorizontal size={19} />}
             </CircleButton>
-          ) : features.voice ? (
+          ) : features.voice && !editing ? (
             <CircleButton label="Record a voice message" onClick={startRecording} disabled={sending}>
               {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Mic size={21} />}
             </CircleButton>
@@ -709,6 +810,16 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [viewer, setViewer] = useState<string | null>(null);
   const [divider, setDivider] = useState<{ id: string; count: number } | null>(null);
+  // Online / last seen / typing, your stars in this chat, and your pin / mute / archive settings for it.
+  const [presence, setPresence] = useState<Presence | null>(cached?.presence ?? null);
+  const [starredIds, setStarredIds] = useState<Set<string>>(() => new Set(cached?.starredIds ?? []));
+  const [settings, setSettings] = useState<ChatSettings | null>(cached?.settings ?? null);
+  const [editing, setEditing] = useState<ThreadMessage | null>(null);
+  const [forwarding, setForwarding] = useState<ThreadMessage | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState<{ id: string; content: string; created_at: string; sender_id: string }[] | null>(null);
+  const wantedJump = useRef(new URLSearchParams(window.location.search).get('m'));
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const lastSeen = useRef(cached ? signatureOf(cached.messages) : '');
@@ -728,6 +839,11 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
       remember(myId, peer.id, data);
       setMember(data.member);
       setFeatures(data.features);
+      setPresence(data.presence ?? null);
+      // Someone typing counts as activity, so the chat keeps checking every 4 seconds, not 8.
+      if (data.presence?.typing) lastActivity.current = Date.now();
+      setStarredIds(new Set(data.starredIds ?? []));
+      setSettings(data.settings ?? null);
       // Only replace the list when something changed, so polling never jolts the scroll position.
       const signature = signatureOf(data.messages);
       if (signature !== lastSeen.current) {
@@ -861,6 +977,62 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
 
   const openImage = useCallback((message: ThreadMessage) => { if (message.image_id) setViewer(`/api/message-image/${message.image_id}`); }, []);
 
+  const toggleStar = useCallback(async (message: ThreadMessage) => {
+    const next = !starredIds.has(message.id);
+    const flip = (on: boolean) => setStarredIds(previous => { const copy = new Set(previous); if (on) copy.add(message.id); else copy.delete(message.id); return copy; });
+    flip(next);
+    try {
+      await api(`/api/message/${message.id}/star`, { method: 'POST', body: { active: next } });
+      threadVersion.current = null;
+    } catch (cause) {
+      flip(!next);
+      showError(cause instanceof Error ? cause.message : 'That could not be saved.');
+    }
+  }, [starredIds]);
+  const startForward = useCallback((message: ThreadMessage) => setForwarding(message), []);
+  const startEdit = useCallback((message: ThreadMessage) => { setReplyTo(null); setEditing(message); }, []);
+  const cancelEdit = useCallback(() => setEditing(null), []);
+  const applyEdit = useCallback((updated: ThreadMessage) => patchMessage(updated.id, current => ({ ...current, ...updated })), [patchMessage]);
+
+  // Pin, mute and archive are yours alone; the chat list picks them up straight away.
+  const changeSettings = async (change: { pinned?: boolean; archived?: boolean; muted_hours?: number }, done: string) => {
+    try {
+      setSettings(await api<ChatSettings>(`/api/messages/${peer.id}/settings`, { method: 'POST', body: change }));
+      threadVersion.current = null;
+      announceMessagesChanged();
+      onActivity();
+      showSuccess(done);
+    } catch (cause) {
+      showError(cause instanceof Error ? cause.message : 'That could not be saved.');
+    }
+  };
+
+  // Search this chat (the whole history, on the server), a moment after you stop typing.
+  useEffect(() => {
+    const term = searchTerm.trim();
+    if (!searchOpen || term.length < 2) { setSearchResults(null); return; }
+    let active = true;
+    const timer = setTimeout(() => {
+      api<{ items: { id: string; content: string; created_at: string; sender_id: string }[] }>(`/api/messages/${peer.id}/search?q=${encodeURIComponent(term)}`)
+        .then(data => { if (active) setSearchResults(data.items); })
+        .catch(() => { if (active) setSearchResults([]); });
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [searchOpen, searchTerm, peer.id]);
+  const openResult = (id: string) => {
+    if (document.getElementById(`msg-${id}`)) { stick.current = false; jumpTo(id); }
+    else showError('That message is further back than this chat has loaded.');
+  };
+
+  // Opened from Starred (?m=<id>): go to that message once it has loaded.
+  useEffect(() => {
+    const id = wantedJump.current;
+    if (!id || !messages.some(message => message.id === id)) return;
+    wantedJump.current = null;
+    stick.current = false;
+    requestAnimationFrame(() => jumpTo(id));
+  }, [messages, jumpTo]);
+
   const blocked = !!member?.blocked;
   const shown = member ?? { username: peer.username, display_name: peer.display_name ?? '', avatar_url: peer.avatar_url };
   const name = displayNameOf(shown);
@@ -889,14 +1061,60 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
         </Link>
         <Link to={`/profile/${encodeURIComponent(peer.username)}`} className="tg-pill flex h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-4 text-center transition-colors hover:bg-white/[0.08]">
           <span className="max-w-full truncate text-[15px] font-semibold leading-tight">{name} <VerifiedBadge username={peer.username} /></span>
-          <span className="max-w-full truncate text-[12px] leading-tight text-white/55">@{peer.username}</span>
+          <span className={cn('max-w-full truncate text-[12px] leading-tight', presence?.typing || presence?.online ? 'text-lune-200' : 'text-white/55')}>
+            {presence?.typing ? 'typing…' : presence?.online ? 'online' : presence?.last_seen_at ? lastSeenLabel(presence.last_seen_at) : `@${peer.username}`}
+          </span>
         </Link>
         <div className="tg-pill flex h-11 shrink-0 items-center rounded-full px-1">
           <button type="button" disabled={!canCall} onClick={() => void startCall(callPeer, 'audio')} aria-label={`Voice call ${name}`} title="Voice call" className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"><Phone size={18} /></button>
           <button type="button" disabled={!canCall} onClick={() => void startCall(callPeer, 'video')} aria-label={`Video call ${name}`} title="Video call" className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"><Video size={19} /></button>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Chat options" title="More" className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"><EllipsisVertical size={18} /></button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => { setSearchOpen(true); setSearchTerm(''); }}><Search className="mr-2 h-4 w-4" />Search in chat</DropdownMenuItem>
+              {settings && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => void changeSettings({ pinned: !settings.pinned }, settings.pinned ? 'Chat unpinned' : 'Chat pinned to the top')}><Pin className="mr-2 h-4 w-4" />{settings.pinned ? 'Unpin chat' : 'Pin chat'}</DropdownMenuItem>
+                  {settings.muted
+                    ? <DropdownMenuItem onSelect={() => void changeSettings({ muted_hours: 0 }, 'Notifications back on for this chat')}><BellOff className="mr-2 h-4 w-4" />Unmute</DropdownMenuItem>
+                    : ([[8, '8 hours'], [168, '1 week'], [-1, 'Always']] as const).map(([hours, label]) => (
+                      <DropdownMenuItem key={hours} onSelect={() => void changeSettings({ muted_hours: hours }, `Muted${hours === -1 ? '' : ` for ${label}`}`)}><BellOff className="mr-2 h-4 w-4" />Mute: {label}</DropdownMenuItem>
+                    ))}
+                  <DropdownMenuItem onSelect={() => void changeSettings({ archived: !settings.archived }, settings.archived ? 'Chat moved back to your list' : 'Chat archived')}><Archive className="mr-2 h-4 w-4" />{settings.archived ? 'Unarchive chat' : 'Archive chat'}</DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <Link to={`/profile/${encodeURIComponent(peer.username)}`} aria-label={`${name}’s profile`} className="shrink-0 rounded-full ring-2 ring-white/15 transition-shadow hover:ring-lune-300/60"><Person member={shown} size="h-11 w-11" /></Link>
       </header>
+
+      {searchOpen && (
+        <div className="relative z-20 mx-3 mb-1">
+          <div className="tg-pill flex items-center gap-2 rounded-full pl-3.5 pr-1">
+            <Search size={16} className="shrink-0 text-white/50" aria-hidden />
+            <input autoFocus value={searchTerm} onChange={event => setSearchTerm(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setSearchOpen(false); }}
+              maxLength={100} placeholder="Search this chat" aria-label="Search this chat" className="h-10 min-w-0 flex-1 bg-transparent text-[16px] text-white outline-none placeholder:text-white/45" />
+            <button type="button" onClick={() => setSearchOpen(false)} aria-label="Close search" className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 hover:bg-white/10"><X size={16} /></button>
+          </div>
+          {searchResults && (
+            <ul aria-label="Search results" className="tg-pill absolute left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto rounded-2xl py-1">
+              {!searchResults.length && <li className="px-4 py-3 text-sm text-white/55">No messages match.</li>}
+              {searchResults.map(result => (
+                <li key={result.id}>
+                  <button type="button" onClick={() => openResult(result.id)} className="block w-full px-4 py-2 text-left hover:bg-white/10">
+                    <span className="block text-[12px] text-white/50">{result.sender_id === myId ? 'You' : name} · {format(new Date(result.created_at), 'd MMM yyyy, p')}</span>
+                    <span className="line-clamp-2 text-[14px] text-white/85">{result.content}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="relative min-h-0 flex-1">
         <div ref={scroller}
@@ -929,11 +1147,19 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
                   <MessageRow message={message} mine={message.sender_id === myId}
                     startsRun={!sameRun(messages[index - 1], message)} endsRun={!sameRun(message, messages[index + 1])}
                     canReply={canReply} canReact={!!features.reactions && !blocked} canDelete={!!features.deletes} myId={myId} peerName={name} flash={flashId === message.id}
-                    onReply={startReply} onJump={jumpTo} onReact={react} onDelete={askDelete} onOpenImage={openImage} />
+                    onReply={startReply} onJump={jumpTo} onReact={react} onDelete={askDelete} onOpenImage={openImage}
+                    starred={starredIds.has(message.id)} canExtras={!!features.edits && !blocked} onStar={toggleStar} onForward={startForward} onEdit={startEdit} />
                 </Fragment>
               ))}
             </section>
           ))}
+          {presence?.typing && (
+            <div className="mt-2.5 flex px-2.5" role="status" aria-label={`${name} is typing`}>
+              <span className="tg-bubble tg-in flex items-center gap-1 rounded-[18px] rounded-bl-[4px] px-3.5 py-3">
+                {[0, 1, 2].map(dot => <span key={dot} className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/60" style={{ animationDelay: `${dot * 0.15}s` }} />)}
+              </span>
+            </div>
+          )}
         </div>
 
         {!atBottom && (
@@ -948,10 +1174,14 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
       {blocked ? (
         <p role="status" className="tg-pill mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] mt-1 rounded-full px-4 py-3 text-center text-sm text-white/65">You can’t message this account.</p>
       ) : (
-        <Composer peerId={peer.id} myId={myId} name={name} features={features} replyTo={replyTo} onCancelReply={cancelReply} onSent={appendSent} />
+        <Composer peerId={peer.id} myId={myId} name={name} features={features} replyTo={replyTo} onCancelReply={cancelReply} onSent={appendSent} editing={editing} onCancelEdit={cancelEdit} onEdited={applyEdit} />
       )}
       {confirm && <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />}
       {viewer && <Lightbox images={[viewer]} start={0} onClose={() => setViewer(null)} />}
+      {forwarding && (
+        <ShareToChat title="Forward to…" onClose={() => setForwarding(null)}
+          link={async ids => { const result = await api<{ sent: number }>(`/api/message/${forwarding.id}/forward`, { method: 'POST', body: { to: ids } }); announceMessagesChanged(); onActivity(); return result.sent; }} />
+      )}
     </div>
   );
 };

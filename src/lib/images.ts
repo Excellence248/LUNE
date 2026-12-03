@@ -52,3 +52,16 @@ export const uploadPictures = async (files: File[], onProgress?: (done: number) 
   await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
   return urls;
 };
+
+// Stored pictures and avatars are up to 1,920 pixels, but the feed shows them at a few hundred.
+// Asking Vercel's image service for the size on screen keeps phones from decoding full-size photos
+// while scrolling, which made the Android app lag. The sizes must match vercel.config.images.sizes
+// in vite.config.ts.
+export type ImageWidth = 64 | 128 | 256 | 640 | 960 | 1280;
+
+/** `src` at about `width` pixels wide, for the app's own uploads; anything else (data URLs, other
+ *  sites) is returned as it is, and so is everything in development, where the service isn't there. */
+export function sized<T extends string | undefined>(src: T, width: ImageWidth): T | string {
+  if (!src || !import.meta.env.PROD || !/^\/api\/(?:media|avatars)\/[0-9a-f-]+(?:\?|$)/.test(src)) return src;
+  return `/_vercel/image?url=${encodeURIComponent(src)}&w=${width}&q=75`;
+}

@@ -5,7 +5,7 @@ import { requireViewer } from '../../../utils/auth';
 import { isMissingSchema } from '../../../utils/calls';
 import { sql } from '../../../utils/db';
 import { unlessUnchanged } from '../../../utils/lean';
-import { forgetMessageFeatures, messageFeatures, messageParts, type MessageFeatures } from '../../../utils/messages';
+import { chatExtras, forgetMessageFeatures, messageFeatures, messageParts, type MessageFeatures } from '../../../utils/messages';
 
 // The conversation between the caller and member :id, oldest first (the latest 100 messages), plus
 // that member's public details and which optional features (voice notes, replies) this database has.
@@ -33,17 +33,18 @@ export default defineHandler(async (event) => {
 
   const load = async (features: MessageFeatures) => {
     const parts = messageParts(features);
-    const [rows, marked] = await Promise.all([
+    const [rows, marked, extras] = await Promise.all([
       sql.query(`select * from (select ${parts.columns} from public.direct_messages d ${parts.joins} where d.conversation_id = $1 order by d.created_at desc, d.id desc limit 100) latest order by created_at, id`, [conversation.id]),
       peek ? Promise.resolve([]) : sql`
         update public.direct_messages set read_at = now()
         where conversation_id = ${conversation.id} and sender_id = ${other} and read_at is null returning id`,
+      chatExtras(profile.id, other, conversation.id as string),
     ]);
-    return { member, messages: rows, features, unreadIds: marked.map(row => row.id as string) };
+    return { member, messages: rows, features, unreadIds: marked.map(row => row.id as string), ...extras };
   };
 
   let features = await messageFeatures();
-  if (!conversation || member.blocked) return { member, messages: [], features, unreadIds: [] };
+  if (!conversation || member.blocked) return { member, messages: [], features, unreadIds: [], ...(member.blocked ? {} : await chatExtras(profile.id, other, null)) };
   try {
     return unlessUnchanged(event, await load(features));
   } catch (error) {

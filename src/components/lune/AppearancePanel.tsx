@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { DEFAULT_CHAT_PRESET, PRESETS, backgroundCss, prepareBackground, resetAppearance, setAppearance, useAppearance, type Background } from '@/lib/appearance';
 import { cn } from '@/lib/utils';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
+import { setGestureSensitivity, useGestureSensitivity, type GestureSensitivity } from '@/lib/gestures';
 
 type Area = 'app' | 'chat';
 
@@ -33,9 +34,16 @@ const Tile = ({ selected, label, onClick, style, children }: { selected: boolean
 );
 
 /** Pick a preset or upload a picture for the app and for the chat. Saved on this device. */
+const SENSITIVITIES: { value: GestureSensitivity; label: string; hint: string }[] = [
+  { value: 'low', label: 'Low', hint: 'Longer gestures' },
+  { value: 'normal', label: 'Normal', hint: 'Default' },
+  { value: 'high', label: 'High', hint: 'Shorter gestures' },
+];
+
 const AppearancePanel = () => {
   const appearance = useAppearance();
   const theme = useThemeChoice();
+  const sensitivity = useGestureSensitivity();
   const [busy, setBusy] = useState<Area | null>(null);
   const [error, setError] = useState('');
   const files = useRef<Record<Area, HTMLInputElement | null>>({ app: null, chat: null });
@@ -75,6 +83,22 @@ const AppearancePanel = () => {
           ))}
         </div>
         {theme.shown === 'light' && <p className="text-xs text-white/40">Background pictures show in dark mode. Chat wallpapers show in both.</p>}
+      </section>
+
+      <section aria-label="Gesture sensitivity" className="space-y-3">
+        <div>
+          <h3 className="font-display text-lg font-semibold">Gesture sensitivity</h3>
+          <p className="text-sm text-white/45">How far you pull to refresh or swipe between pictures and to reply, and how long you hold a message for its menu. Choose Low if they go off by accident.</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Gesture sensitivity">
+          {SENSITIVITIES.map(({ value, label, hint }) => (
+            <button key={value} type="button" role="radio" aria-checked={sensitivity === value} onClick={() => setGestureSensitivity(value)}
+              className={cn('flex h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lune-400',
+                sensitivity === value ? 'border-lune-400/70 bg-lune-500/15 text-white' : 'border-white/10 text-white/60 hover:border-white/25 hover:text-white')}>
+              <span className="text-sm">{label}</span><span className="text-[11px] text-white/40">{hint}</span>
+            </button>
+          ))}
+        </div>
       </section>
 
       {AREAS.map(({ area, title, hint, dim }) => {

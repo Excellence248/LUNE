@@ -4,6 +4,7 @@ import { requireViewer } from '../../../utils/auth';
 import { isMissingSchema } from '../../../utils/calls';
 import { sql } from '../../../utils/db';
 import { groupUnread } from '../../../utils/groups';
+import { extrasReady } from '../../../utils/extras';
 
 // The caller's conversations, most recent first, each with the other member, the last message and how
 // many messages from them are still unread. Conversations with a blocked member are left out.
@@ -82,5 +83,19 @@ export default defineHandler(async (event) => {
       items = await textOnly();
     }
   }
-  return { items, unread: items.reduce((total, row) => total + (row.unread as number), 0) };
+  // Your own pin / mute / archive settings: pinned chats go first, newest pin on top.
+  const settings = new Map<string, { pinned_at: string | null; muted_until: string | null; archived_at: string | null }>();
+  if (await extrasReady()) {
+    for (const row of await sql`select peer_id, pinned_at, muted_until, archived_at from public.chat_settings where user_id = ${me}`) {
+      settings.set(row.peer_id as string, row as never);
+    }
+  }
+  const pinnedAt = (id: string) => (settings.get(id)?.pinned_at ? new Date(settings.get(id)!.pinned_at as string).getTime() : 0);
+  const chats = items
+    .map((row: Record<string, unknown>) => {
+      const own = settings.get(row.user_id as string);
+      return { ...row, user_id: row.user_id as string, pinned: !!own?.pinned_at, archived: !!own?.archived_at, muted: !!own?.muted_until && new Date(own.muted_until).getTime() > Date.now() };
+    })
+    .sort((a, b) => pinnedAt(b.user_id) - pinnedAt(a.user_id));
+  return { items: chats, unread: items.reduce((total, row) => total + (row.unread as number), 0) };
 });

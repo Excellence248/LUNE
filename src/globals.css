@@ -803,3 +803,25 @@ html.light[data-custom-bg] .lune-space { opacity: 1; }
 :where(html.light) .placeholder\:text-white\/55:where(:not(.lune-dark .placeholder\:text-white\/55))::placeholder { color: rgb(var(--ink) / 0.77); }
 :where(html.light) .text-white\/60:where(:not(.lune-dark .text-white\/60)) { color: rgb(var(--ink) / 0.82); }
 :where(html.light) .placeholder\:text-white\/60:where(:not(.lune-dark .placeholder\:text-white\/60))::placeholder { color: rgb(var(--ink) / 0.82); }
+
+/*
+ * Phones and tablets: the drifting star field, its blended grain and the glass blur behind every card
+ * were redrawn on every frame while scrolling, which made the Android app lag. On touch screens the
+ * stars hold still, the grain and shooting stars go, and glass becomes a near-solid tint instead of a
+ * live blur. Desktops keep the full effect.
+ */
+@media (hover: none), (pointer: coarse) {
+  .lune-starfield, .lune-nebula { animation: none; }
+  .lune-shooting-star, .lune-grain { display: none; }
+  .glass, .glass-strong, .glass-bar, .glass-soft { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html:not(.light) .glass { background: linear-gradient(145deg, hsl(262 30% 15% / 0.94), hsl(262 34% 10% / 0.94)); }
+  html:not(.light) .glass-strong { background: linear-gradient(145deg, hsl(266 40% 17% / 0.97), hsl(262 42% 11% / 0.97)); }
+  html:not(.light) .glass-bar { background: hsl(262 42% 8% / 0.95); }
+  html:not(.light) .glass-soft { background: linear-gradient(145deg, hsl(262 26% 14% / 0.92), hsl(262 30% 10% / 0.92)); }
+  /* Page switches: a short fade and lift, without blurring the whole page on every frame. */
+  .lune-page-enter { animation: lune-page-in-touch 0.25s ease-out both; }
+}
+@keyframes lune-page-in-touch {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}

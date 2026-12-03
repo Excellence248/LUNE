@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { sized } from '@/lib/images';
+import { gesture } from '@/lib/gestures';
 
 /** Full-screen viewer for a post's pictures: arrows, swipe-free keyboard support, Esc to close. */
 export const Lightbox = ({ images, start, onClose }: { images: string[]; start: number; onClose: () => void }) => {
@@ -27,7 +29,7 @@ export const Lightbox = ({ images, start, onClose }: { images: string[]; start: 
     if (swipe.current === null || images.length < 2) return;
     const dx = event.changedTouches[0].clientX - swipe.current;
     swipe.current = null;
-    if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > gesture(50)) step(dx < 0 ? 1 : -1);
   };
 
   // Drawn straight into the page body: inside a post, the glass card's blur (and the page's fade-in)
@@ -66,7 +68,7 @@ const ImageGrid = ({ images }: { images: string[] }) => {
             onClick={() => setOpen(index)}
             className={cn('relative block overflow-hidden bg-white/[0.03]', images.length === 1 ? 'max-h-[520px]' : 'aspect-square', images.length === 3 && index === 0 && 'row-span-2 !aspect-auto')}
           >
-            <img src={src} alt="" loading="lazy" className={cn('w-full object-cover', images.length === 1 ? 'h-auto max-h-[520px]' : 'h-full')} />
+            <img src={sized(src, images.length === 1 ? 1280 : 640)} alt="" loading="lazy" decoding="async" className={cn('w-full object-cover', images.length === 1 ? 'h-auto max-h-[520px]' : 'h-full')} />
             {extra > 0 && index === shown.length - 1 && (
               <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-2xl font-semibold text-snow">+{extra}</span>
             )}

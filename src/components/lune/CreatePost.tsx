@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Image as ImageIcon, Film, X, UserRound, Loader2, Plus, ListTree, BarChart3 } from 'lucide-react';
+import { Image as ImageIcon, Film, X, UserRound, Loader2, Plus, ListTree, BarChart3, CalendarClock } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import ScheduledPosts, { localInputValue } from './ScheduledPosts';
 import { QuoteCard } from './PostExtras';
 import type { Post } from '@/context/SocialContext';
 
@@ -44,6 +46,10 @@ const VideoThumb = ({ file, disabled, onRemove }: { file: File; disabled: boolea
 const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: string; onPosted?: () => void; placeholder?: string; quote?: Post }) => {
   // A poll on the first post: 2–4 options and how long it runs.
   const [poll, setPoll] = useState<{ options: string[]; hours: number } | null>(null);
+  // Scheduling: a local date-time from the picker (empty: post now), and a bump that refreshes the list.
+  const [scheduling, setScheduling] = useState(false);
+  const [when, setWhen] = useState('');
+  const [scheduledVersion, setScheduledVersion] = useState(0);
   const [drafts, setDrafts] = useState<Draft[]>([{ key: 0, content: '', images: [] }]);
   const [posting, setPosting] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -92,13 +98,24 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
     setPosting(true);
     try {
       const parts: PostPart[] = drafts.map((draft, index) => ({ content: draft.content, images: draft.images, video: index === 0 ? video : null }));
+      const publishAt = when ? new Date(when).toISOString() : undefined;
       await publish(parts, {
         community,
         quoteOf: quote?.id,
         poll: poll ? { options: poll.options.map(option => option.trim()).filter(Boolean), hours: poll.hours } : undefined,
         onProgress: (done, total) => setProgress(total ? { done, total } : null),
+        publishAt,
       });
       setPoll(null);
+      setWhen('');
+      setScheduling(false);
+      if (publishAt) {
+        setDrafts([{ key: nextKey.current++, content: '', images: [] }]);
+        setVideo(null);
+        setScheduledVersion(version => version + 1);
+        showSuccess(`Scheduled for ${new Date(publishAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`);
+        return;
+      }
       setVideo(null);
       if (!community) markPostedFirst(user.id);
       setDrafts([{ key: nextKey.current++, content: '', images: [] }]);
@@ -199,20 +216,31 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
                 {draft.images.length > 0 && <span className="text-xs text-white/40 tabular-nums">{draft.images.length}/{MAX_PICTURES}</span>}
                 {index === 0 && <button type="button" disabled={posting || !!video || draft.images.length > 0} onClick={() => videoInputRef.current?.click()} aria-label="Add a video" title="Add a video" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><Film size={18} /></button>}
                 {index === 0 && !poll && <button type="button" disabled={posting} onClick={() => setPoll({ options: ['', ''], hours: 24 })} aria-label="Add a poll" title="Add a poll" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><BarChart3 size={18} /></button>}
+                {index === 0 && <button type="button" disabled={posting} onClick={() => { setScheduling(open => !open); if (!when) setWhen(localInputValue(new Date(Date.now() + 60 * 60 * 1000))); }} aria-label="Schedule this post" aria-pressed={scheduling} title="Schedule for later" className={cn('h-9 w-9 flex items-center justify-center rounded-full disabled:opacity-40', scheduling ? 'bg-lune-500/20 text-lune-200' : 'text-lune-300 hover:bg-lune-500/10')}><CalendarClock size={18} /></button>}
               </div>
               <span className="text-xs text-white/35 tabular-nums">{draft.content.length}/2000</span>
             </div>
           </div>
         </div>
       ))}
+      {scheduling && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-lune-400/25 bg-lune-500/[0.07] px-3 py-2 text-sm">
+          <CalendarClock size={16} className="text-lune-300" aria-hidden />
+          <label htmlFor="schedule-when" className="text-white/70">Publish on</label>
+          <input id="schedule-when" type="datetime-local" value={when} min={localInputValue(new Date(Date.now() + 3 * 60 * 1000))} max={localInputValue(new Date(Date.now() + 30 * 86_400_000))}
+            onChange={event => setWhen(event.target.value)} className="rounded-lg border border-white/10 bg-background px-2 py-1 text-white [color-scheme:dark]" />
+          <button type="button" onClick={() => { setWhen(''); setScheduling(false); }} className="ml-auto text-xs text-white/50 hover:text-red-300">Post now instead</button>
+        </div>
+      )}
       <div className="mt-3 flex items-center justify-between gap-3">
         <button type="button" disabled={posting || drafts.length >= MAX_PARTS} onClick={() => setDrafts(previous => [...previous, { key: nextKey.current++, content: '', images: [] }])} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs font-medium text-white/60 hover:border-lune-400/40 hover:text-white disabled:opacity-40">
           {isThread ? <Plus size={13} /> : <ListTree size={13} />}{isThread ? `Add another post (${drafts.length}/${MAX_PARTS})` : 'Make it a thread'}
         </button>
         <button onClick={() => void handlePost()} disabled={posting || !ready} className="lune-btn h-9 text-sm">
-          {posting ? (progress && progress.total > 0 ? `Uploading ${progress.done}/${progress.total}…` : 'Posting…') : isThread ? 'Post thread' : 'Post'}
+          {posting ? (progress && progress.total > 0 ? `Uploading ${progress.done}/${progress.total}…` : when ? 'Scheduling…' : 'Posting…') : when ? 'Schedule' : isThread ? 'Post thread' : 'Post'}
         </button>
       </div>
+      {!quote && <ScheduledPosts version={scheduledVersion} />}
     </div>
   );
 };

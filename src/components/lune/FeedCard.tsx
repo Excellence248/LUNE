@@ -2,7 +2,10 @@
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircle, Repeat2, Heart, Coins, SendHorizontal, MoreHorizontal, Trash2, Flag, Ban, Users, ListTree, Bookmark, Quote, Pencil, Pin, Image as ImageIcon, X } from 'lucide-react';
+import { MessageCircle, Repeat2, Heart, Coins, SendHorizontal, MoreHorizontal, Trash2, Flag, Ban, Users, ListTree, Bookmark, Quote, Pencil, Pin, Image as ImageIcon, X, BarChart2, Send, Share2 } from 'lucide-react';
+import ReactionButton, { type PostReaction } from './Reactions';
+import ShareToChat, { postLink, sharePost } from './ShareToChat';
+import { compactCount, watchView } from '@/lib/views';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import CreatePost from './CreatePost';
 import { PollView, QuoteCard } from './PostExtras';
@@ -116,7 +119,7 @@ const ActionButton = ({
 const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardProps) => {
   const navigate = useNavigate();
   const { user: currentUser } = useWallet();
-  const { toggleLike, toggleRepost, addComment, followUser, unfollowUser, isFollowing, followingLoading, followingError, deletePost, deleteReply, isBlocked, blockUser, isBookmarked, toggleBookmark } = useSocial();
+  const { reactToPost, toggleRepost, addComment, followUser, unfollowUser, isFollowing, followingLoading, followingError, deletePost, deleteReply, isBlocked, blockUser, isBookmarked, toggleBookmark } = useSocial();
   const [quoting, setQuoting] = useState(false);
   // Lists send only the newest reply; the full list loads the first time the replies are opened.
   const [fullReplies, setFullReplies] = useState<Reply[] | null>(null);
@@ -138,7 +141,9 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
   const replyPictureInput = useRef<HTMLInputElement>(null);
   const [openPicture, setOpenPicture] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [likeOverride, setLikeOverride] = useState<{ userId: string; active: boolean } | null>(null);
+  const [likeOverride, setLikeOverride] = useState<{ userId: string; kind: PostReaction | null } | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const card = useRef<HTMLElement>(null);
   const [repostOverride, setRepostOverride] = useState<{ userId: string; active: boolean } | null>(null);
   const [savedReplies, setSavedReplies] = useState<Reply[]>([]);
   // Which reply the box is answering (null: the post itself), and likes on replies changed here.
@@ -156,12 +161,13 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
 
   const post = {
     ...sourcePost,
-    likes: likeOverride ? [...(sourcePost.likes || []).filter(row => row.user_id !== likeOverride.userId), ...(likeOverride.active ? [{ user_id: likeOverride.userId }] : [])] : sourcePost.likes,
+    likes: likeOverride ? [...(sourcePost.likes || []).filter(row => row.user_id !== likeOverride.userId), ...(likeOverride.kind ? [{ user_id: likeOverride.userId, kind: likeOverride.kind }] : [])] : sourcePost.likes,
     reposts: repostOverride ? [...(sourcePost.reposts || []).filter(row => row.user_id !== repostOverride.userId), ...(repostOverride.active ? [{ user_id: repostOverride.userId }] : [])] : sourcePost.reposts,
     replies: [...(fullReplies ?? sourcePost.replies ?? []), ...savedReplies.filter(reply => !(fullReplies ?? sourcePost.replies)?.some(row => row.id === reply.id))]
       .filter(reply => !isBlocked(reply.user_id)),
   };
-  const isLiked = currentUser ? post.likes?.some(l => l.user_id === currentUser.id) : false;
+  const myLike = currentUser ? post.likes?.find(l => l.user_id === currentUser.id) : undefined;
+  const myReaction: PostReaction | null = myLike ? myLike.kind ?? 'like' : null;
   const isReposted = currentUser ? post.reposts?.some(r => r.user_id === currentUser.id) : false;
   const following = isFollowing(post.user_id);
   const isOwnPost = currentUser?.id === post.user_id;
@@ -211,16 +217,27 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
     } finally { busy.current = false; setPending(false); }
   };
 
-  const handleReaction = async (kind: 'like' | 'repost') => {
+  const handleReaction = async (kind: 'repost') => {
     if (!currentUser) return;
     const author = currentUser.id;
     let active = false;
-    const succeeded = await handleAction(async () => { active = await (kind === 'like' ? toggleLike(post.id) : toggleRepost(post.id)); });
-    if (succeeded) {
-      if (kind === 'like') setLikeOverride({ userId: author, active });
-      else setRepostOverride({ userId: author, active });
-    }
+    const succeeded = await handleAction(async () => { active = await toggleRepost(post.id); });
+    if (succeeded && kind === 'repost') setRepostOverride({ userId: author, active });
   };
+
+  // Shows at once; put back if the server refuses.
+  const react = async (kind: PostReaction | null) => {
+    if (!currentUser) return;
+    const author = currentUser.id;
+    const before = myReaction;
+    setLikeOverride({ userId: author, kind });
+    let saved: PostReaction | null = kind;
+    if (await handleAction(async () => { saved = await reactToPost(post.id, kind); })) setLikeOverride({ userId: author, kind: saved });
+    else setLikeOverride({ userId: author, kind: before });
+  };
+
+  // Counts a view once the post has been on screen for a moment (never shown for reposts' wrappers twice).
+  useEffect(() => (card.current && currentUser ? watchView(card.current, sourcePost.id) : undefined), [sourcePost.id, currentUser]);
 
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -308,7 +325,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
   if (deleted) return null;
 
   return (
-    <article className="lune-spot lune-spot--soft px-4 md:px-6 py-4 hover:bg-white/[0.015] transition-colors">
+    <article ref={card} className="lune-spot lune-spot--soft px-4 md:px-6 py-4 hover:bg-white/[0.015] transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_420px]">
       {openPicture && <Lightbox images={[openPicture]} start={0} onClose={() => setOpenPicture(null)} />}
       {pinned && post.pinned !== undefined && (
         <p className="mb-2 ml-7 flex items-center gap-2 text-xs font-medium text-white/40"><Pin size={13} className="text-lune-300" />Pinned</p>
@@ -373,6 +390,8 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setSharing(true)}><Send className="mr-2 h-4 w-4" />Send in a chat</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void sharePost(isRepost && post.original_post_id ? post.original_post_id : post.id, post.content)}><Share2 className="mr-2 h-4 w-4" />{typeof navigator !== 'undefined' && 'share' in navigator ? 'Share…' : 'Copy link'}</DropdownMenuItem>
                   {isOwnPost ? (
                     <>
                       {canEdit && <DropdownMenuItem onSelect={() => { setDraftText(edited?.content ?? post.content); setEditing(true); }}><Pencil className="mr-2 h-4 w-4" />Edit post</DropdownMenuItem>}
@@ -451,16 +470,13 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
               disabled={!currentUser}
               onClick={() => setQuoting(true)}
             />
-            <ActionButton
-              icon={Heart}
-              tone="pink"
-              label={!currentUser ? 'Log in to like' : isLiked ? 'Unlike' : 'Like'}
-              count={post.likes?.length || 0}
-              active={isLiked}
-              fill
-              disabled={!currentUser || pending}
-              onClick={() => handleReaction('like')}
-            />
+            <ReactionButton likes={post.likes || []} mine={myReaction} signedIn={!!currentUser} disabled={!currentUser || pending} onReact={kind => void react(kind)} />
+            {post.views !== undefined && (
+              <span title={`${post.views.toLocaleString()} views`} aria-label={`${post.views.toLocaleString()} views`} className="flex items-center gap-1 text-white/40">
+                <span className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center"><BarChart2 size={16} strokeWidth={1.9} /></span>
+                <span className="text-xs font-medium tabular-nums">{post.views > 0 ? compactCount(post.views) : ''}</span>
+              </span>
+            )}
             {currentUser && (
               <ActionButton
                 icon={Bookmark}
@@ -631,6 +647,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
       )}
       {isTipOpen && <TipModal isOpen onClose={() => setIsTipOpen(false)} recipient={displayUsername || 'Anonymous'} postId={isRepost && post.original_post_id ? post.original_post_id : post.id} />}
       {reporting && <ReportDialog target={reporting} onClose={() => setReporting(null)} />}
+      {sharing && <ShareToChat postId={isRepost && post.original_post_id ? post.original_post_id : post.id} onClose={() => setSharing(false)} />}
       {confirm && <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />}
     </article>
   );

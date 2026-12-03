@@ -71,15 +71,22 @@ export interface PushMessage {
   urgent?: boolean;
   /** Which of the member's notification switches covers this one. */
   category?: PushCategory;
+  /** A chat message from this member: skipped while the recipient has that chat muted. Never sent to the device. */
+  chatFrom?: string;
 }
 
 export const PUSH_CATEGORIES = ['messages', 'calls', 'replies', 'likes', 'follows', 'mentions'] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
 /** Sends a notification to every device a member has enabled. Never throws; dead devices are forgotten. */
-export const pushTo = async (userId: string, message: PushMessage) => {
+export const pushTo = async (userId: string, { chatFrom, ...message }: PushMessage) => {
   if (!pushConfigured()) return;
   try {
+    if (chatFrom) {
+      // Before the social extras migration there is no chat_settings table: nothing is muted.
+      const muted = await sql`select 1 from public.chat_settings where user_id = ${userId} and peer_id = ${chatFrom} and muted_until > now()`.catch(() => []);
+      if (muted.length) return;
+    }
     const everyDevice = () => sql`select id, endpoint, p256dh, auth from public.push_subscriptions where user_id = ${userId}`;
     let subs;
     if (message.category && (PUSH_CATEGORIES as readonly string[]).includes(message.category)) {

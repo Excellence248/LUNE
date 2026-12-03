@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useWallet } from '@/context/WalletContext';
+import { showError } from '@/utils/toast';
 
 export type PushState = 'checking' | 'unsupported' | 'unavailable' | 'blocked' | 'off' | 'on';
 
@@ -66,7 +67,12 @@ export const usePush = () => {
       await api('/api/push/subscribe', { method: 'POST', body: created.toJSON() });
       setState('on');
       return true;
-    } catch {
+    } catch (error) {
+      // Chrome's push needs Google Play services: phones without them (newer Huawei, for one) fail here.
+      const name = (error as { name?: string })?.name;
+      showError(name === 'AbortError' || name === 'NotSupportedError'
+        ? 'This phone can’t receive app notifications: its browser has no push service (often a phone without Google Play services). You’ll still see everything inside Lune.'
+        : `Notifications couldn’t be turned on${error instanceof Error && error.message ? `: ${error.message}` : '.'}`);
       setState('off');
       return false;
     } finally { setBusy(false); }

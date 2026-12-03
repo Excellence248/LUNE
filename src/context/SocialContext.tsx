@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import type { PostReaction } from '@/components/lune/Reactions';
 import { api, orNull, uploadImage } from '@/lib/api';
 import { getMediaConfig } from '@/lib/mediaConfig';
 import { MAX_PICTURES, prepareImage, uploadPictures } from '@/lib/images';
@@ -78,9 +79,12 @@ export interface Post {
   repost_username?: string;
   original_post_id?: string;
   profiles?: Pick<PublicProfile, 'username' | 'display_name' | 'avatar_url' | 'wallet_address'>;
-  likes?: { user_id: string }[];
+  /** Every reaction on the post: a like, or Love / Haha / Wow / Sad / Angry. */
+  likes?: { user_id: string; kind?: PostReaction }[];
   reposts?: { user_id: string }[];
   replies?: Reply[];
+  /** How many times members have seen the post. */
+  views?: number;
 }
 
 export interface Notification {
@@ -127,11 +131,13 @@ interface SocialContextType {
   refreshFeed: () => Promise<void>;
   addPost: (content: string, image?: File) => Promise<void>;
   /** Publishes a post, or a thread when there is more than one part, with up to 10 pictures each. */
-  publish: (parts: PostPart[], options?: { community?: string; quoteOf?: string; poll?: { options: string[]; hours: number }; onProgress?: (done: number, total: number) => void }) => Promise<Post>;
+  publish: (parts: PostPart[], options?: { community?: string; quoteOf?: string; poll?: { options: string[]; hours: number }; onProgress?: (done: number, total: number) => void; /** ISO time: check now, publish then. Resolves to null. */ publishAt?: string }) => Promise<Post | null>;
   /** Your private saved posts. */
   isBookmarked: (postId: string) => boolean;
   toggleBookmark: (postId: string) => Promise<boolean>;
   toggleLike: (postId: string) => Promise<boolean>;
+  /** Reacts to a post (replacing your earlier reaction), or takes your reaction back with null. */
+  reactToPost: (postId: string, kind: PostReaction | null) => Promise<PostReaction | null>;
   toggleRepost: (postId: string) => Promise<boolean>;
   addComment: (postId: string, content: string, parentId?: string | null, picture?: File | null) => Promise<Reply>;
   followUser: (targetUserId: string) => Promise<void>;
@@ -318,8 +324,9 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
       const urls = await uploadPictures(files, count => { done = count; options.onProgress?.(done, files.length); });
       const video = parts[0].video ? await uploadImage(parts[0].video) : undefined;
       let cursor = 0;
-      const body = { video, parts: parts.map(part => ({ content: part.content.trim(), images: urls.slice(cursor, cursor += part.images.length) })), community: options.community, quote_of: options.quoteOf, poll: options.poll };
+      const body = { video, parts: parts.map(part => ({ content: part.content.trim(), images: urls.slice(cursor, cursor += part.images.length) })), community: options.community, quote_of: options.quoteOf, poll: options.poll, publish_at: options.publishAt };
       if (currentUserId.current !== author) throw new Error('Your account changed while posting. Log in and try again.');
+      if (options.publishAt) { await api('/api/posts', { method: 'POST', body }); return null; }
       const post = await api<Post>('/api/posts', { method: 'POST', body });
       if (!options.community) {
         requestNumber.current += 1;
@@ -349,6 +356,24 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
       } : post));
       await fetchPosts();
       return active;
+    } finally { busyRelations.current.delete(key); }
+  };
+
+  const reactToPost = async (postId: string, kind: PostReaction | null): Promise<PostReaction | null> => {
+    const author = requireAccount();
+    const key = `likes:${author}:${postId}`;
+    if (busyRelations.current.has(key)) throw new Error('This action is already being saved.');
+    busyRelations.current.add(key);
+    try {
+      const result = await api<{ active: boolean; kind: PostReaction | null }>(`/api/posts/${postId}/like`, { method: 'POST', body: kind ? { kind } : { active: false } });
+      if (currentUserId.current !== author) throw new Error('Your account changed. Log in and try again.');
+      requestNumber.current += 1;
+      setPosts(previous => previous.map(post => post.id === postId ? {
+        ...post,
+        likes: [...(post.likes || []).filter(row => row.user_id !== author), ...(result.kind ? [{ user_id: author, kind: result.kind }] : [])],
+      } : post));
+      await fetchPosts();
+      return result.kind;
     } finally { busyRelations.current.delete(key); }
   };
 
@@ -451,7 +476,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
       notificationsLoading, notificationsError, notificationsReady,
       notificationsHasMore, notificationsLoadingMore, markingNotificationsRead,
       refreshNotifications, loadMoreNotifications, refreshFeed: fetchPosts, addPost, publish,
-      toggleLike: postId => toggleRelation('likes', postId), toggleRepost: postId => toggleRelation('reposts', postId),
+      toggleLike: postId => toggleRelation('likes', postId), reactToPost, toggleRepost: postId => toggleRelation('reposts', postId),
       addComment, followUser, unfollowUser, isFollowing: targetUserId => followingIds.includes(targetUserId),
       followingCount: followingIds.length, followingLoading, followingError, refreshFollowing: fetchFollowing,
       searchUsers, getProfileByUsername, markNotificationsAsRead,
