@@ -33,6 +33,7 @@ export const LIMITS = {
   callSignal: [600, 600],
   notificationRead: [60, 600],
   linkPreview: [120, 600],
+  groupCreate: [10, 86400],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** The caller's IP as Vercel reports it; "local" in development. */

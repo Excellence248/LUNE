@@ -3,6 +3,7 @@ import { getQuery } from 'nitro/h3';
 import { requireViewer } from '../../../utils/auth';
 import { isMissingSchema } from '../../../utils/calls';
 import { sql } from '../../../utils/db';
+import { groupUnread } from '../../../utils/groups';
 
 // The caller's conversations, most recent first, each with the other member, the last message and how
 // many messages from them are still unread. Conversations with a blocked member are left out.
@@ -17,7 +18,7 @@ export default defineHandler(async (event) => {
       select count(*)::int as unread from public.direct_messages d join public.conversations c on c.id = d.conversation_id
       where (c.member_a = ${me} or c.member_b = ${me}) and d.sender_id <> ${me} and d.read_at is null
         and not public.is_blocked_between(c.member_a, c.member_b)`;
-    return { unread: row.unread as number };
+    return { unread: (row.unread as number) + (await groupUnread(me)) };
   }
 
   const withExtras = () => sql`
