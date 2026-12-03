@@ -64,11 +64,11 @@ export const orNull = async <T>(request: Promise<T>) => {
   }
 };
 
-/** Sends a picture to a member, with an optional caption. Returns the new message. */
-export const uploadChatImage = async <T>(memberId: string, file: File, caption: string, replyTo?: string | null): Promise<T> => {
+/** Sends a picture to a member (or, with base '/api/groups', to a group), with an optional caption. Returns the new message. */
+export const uploadChatImage = async <T>(memberId: string, file: File, caption: string, replyTo?: string | null, base = '/api/messages'): Promise<T> => {
   let res: Response;
   try {
-    res = await fetch(`/api/messages/${memberId}/image`, {
+    res = await fetch(`${base}/${memberId}/image`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': file.type, ...(caption ? { 'X-Caption': encodeURIComponent(caption) } : {}), ...(replyTo ? { 'X-Reply-To': replyTo } : {}) },

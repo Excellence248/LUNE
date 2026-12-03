@@ -1,9 +1,10 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useParams } from 'react-router-dom';
-import { Archive, ArrowLeft, BellOff, Check, CheckCheck, ChevronDown, Copy, CornerUpLeft, EllipsisVertical, Forward, ImagePlus, Loader2, MessageCircle, Mic, MoreHorizontal, Palette, Pencil, Phone, Pin, Search, SendHorizontal, Smile, Star, Trash2, Video, X } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Archive, ArrowLeft, BellOff, Check, CheckCheck, ChevronDown, Copy, CornerUpLeft, EllipsisVertical, Forward, ImagePlus, Info, Loader2, MessageCircle, Mic, MoreHorizontal, Palette, Pencil, Phone, Pin, Search, SendHorizontal, Smile, Star, Trash2, Users, Video, X } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ShareToChat from '@/components/lune/ShareToChat';
+import { GroupAvatar, GroupInfoDialog, NewGroupDialog, type GroupMember, type GroupSummary } from '@/components/lune/GroupDialogs';
 import ConfirmDialog, { type Confirm } from '@/components/lune/ConfirmDialog';
 import { Lightbox } from '@/components/lune/ImageGrid';
 import { prepareImage, PICTURE_TYPES } from '@/lib/images';
@@ -47,7 +48,7 @@ interface Conversation {
 
 interface ThreadMember { id: string; username: string; display_name: string; avatar_url: string; blocked: boolean }
 interface ThreadMessage {
-  id: string; sender_id: string; kind: 'text' | 'voice' | 'image'; content: string; created_at: string; read_at: string | null;
+  id: string; sender_id: string; kind: 'text' | 'voice' | 'image' | 'system'; content: string; created_at: string; read_at?: string | null;
   /** Picture messages: the picture (the text is its caption). Deleted messages come back blank with deleted = true. */
   image_id?: string | null; deleted?: boolean;
   /** Emoji reactions, one per member. */
@@ -59,6 +60,8 @@ interface ThreadMessage {
   reply_to_id?: string | null; reply_sender_id?: string | null; reply_content?: string | null; reply_voice?: boolean;
   /** Set when the sender edited the text; forwarded copies are labelled. */
   edited_at?: string | null; forwarded?: boolean;
+  /** Group chats: who sent it (so the name can be shown above the bubble). */
+  sender_name?: string; sender_username?: string;
 }
 interface Features { voice: boolean; replies: boolean; images?: boolean; deletes?: boolean; reactions?: boolean; edits?: boolean }
 interface Presence { typing: boolean; online: boolean; last_seen_at: string | null }
@@ -148,21 +151,33 @@ const listTime = (iso: string) => {
 };
 
 /** Left pane: search, All/Unread, and your conversations. */
-const ConversationList = ({ conversations, loading, error, activeUsername, myId, onRetry }: {
-  conversations: Conversation[]; loading: boolean; error: string; activeUsername?: string; myId: string; onRetry: () => void;
+const ConversationList = ({ conversations, groups, groupsAvailable, loading, error, activeUsername, activeGroupId, myId, onRetry }: {
+  conversations: Conversation[]; groups: GroupSummary[]; groupsAvailable: boolean; loading: boolean; error: string; activeUsername?: string; activeGroupId?: string; myId: string; onRetry: () => void;
 }) => {
   const { searchUsers } = useSocial();
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread' | 'starred' | 'archived'>('all');
   const [starred, setStarred] = useState<StarredItem[] | null>(null);
   const [results, setResults] = useState<PublicProfile[]>([]);
   const [searching, setSearching] = useState(false);
   const term = query.trim().replace(/^@/, '');
-  const unreadCount = conversations.filter(conversation => conversation.unread > 0 && !conversation.archived).length;
+  const unreadCount = conversations.filter(conversation => conversation.unread > 0 && !conversation.archived).length + groups.filter(group => group.unread > 0).length;
   const archivedCount = conversations.filter(conversation => conversation.archived).length;
   // Archived chats leave the main list (and Unread) until you unarchive them, like WhatsApp.
   const shown = filter === 'archived' ? conversations.filter(conversation => conversation.archived)
     : conversations.filter(conversation => !conversation.archived && (filter !== 'unread' || conversation.unread > 0));
+  // Groups sit among the one-to-one chats by time of the last message; pinned chats stay on top.
+  const entries = useMemo(() => {
+    const shownGroups = filter === 'archived' || filter === 'starred' ? [] : groups.filter(group => filter !== 'unread' || group.unread > 0);
+    const pinned = shown.filter(conversation => conversation.pinned).map(dm => ({ dm, at: dm.last_at }));
+    const rest = [
+      ...shown.filter(conversation => !conversation.pinned).map(dm => ({ dm, at: dm.last_at })),
+      ...shownGroups.map(group => ({ group, at: group.last_at })),
+    ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+    return [...pinned, ...rest];
+  }, [shown, groups, filter]);
 
   useEffect(() => {
     if (filter !== 'starred') return;
@@ -193,7 +208,11 @@ const ConversationList = ({ conversations, loading, error, activeUsername, myId,
       <div className="px-4 pb-2 pt-4">
         <div className="mb-3 flex items-center justify-between">
           <h1 className="font-display text-2xl font-bold tracking-tight">Messages</h1>
-          <AppearanceButton />
+          <div className="flex items-center gap-0.5">
+            {groupsAvailable && <Button type="button" variant="ghost" size="icon" onClick={() => setCreating(true)} aria-label="New group" title="New group" className="h-9 w-9 rounded-full text-white/75 hover:text-white"><Users size={18} /></Button>}
+            <AppearanceButton />
+          </div>
+          <NewGroupDialog open={creating} onClose={() => setCreating(false)} onCreated={id => { setCreating(false); onRetry(); navigate(`/messages/g/${id}`); }} />
         </div>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" aria-hidden="true" />
@@ -254,9 +273,34 @@ const ConversationList = ({ conversations, loading, error, activeUsername, myId,
               ))}
             </ul>
           ) : <p className="px-6 py-10 text-center text-sm leading-relaxed text-white/45">No starred messages. Hold a message and tap Star to keep it here.</p>
-        ) : shown.length ? (
+        ) : entries.length ? (
           <ul aria-label="Conversations" className="space-y-0.5 px-2">
-            {shown.map(conversation => {
+            {entries.map(entry => {
+              if ('group' in entry) {
+                const group = entry.group;
+                const open = activeGroupId === group.id;
+                return (
+                  <li key={`g-${group.id}`}>
+                    <Link to={`/messages/g/${group.id}`} aria-current={open ? 'page' : undefined}
+                      className={cn('flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors', open ? 'tg-row-active' : 'hover:bg-white/[0.07]')}>
+                      <GroupAvatar size="h-[3.25rem] w-[3.25rem]" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-2">
+                          <p className="min-w-0 flex-1 truncate text-[16px] font-semibold leading-tight">{group.name}</p>
+                          <time dateTime={group.last_at} className={cn('shrink-0 text-xs', open ? 'text-white/80' : group.unread ? 'font-medium text-lune-300' : 'text-white/40')}>{listTime(group.last_at)}</time>
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-2">
+                          <p className={cn('min-w-0 flex-1 truncate text-[14px]', open ? 'text-white/85' : group.unread ? 'text-white/80' : 'text-white/50')}>
+                            {group.last_kind !== 'system' && <span className={open ? 'text-white' : 'text-lune-300'}>{group.last_sender_id === myId ? 'You' : group.last_sender_name}: </span>}{group.last_content}
+                          </p>
+                          {group.unread > 0 && <span aria-label={`${group.unread} unread`} className={cn('min-w-[1.35rem] shrink-0 rounded-full px-1.5 text-center text-[12px] font-semibold leading-[1.35rem]', open ? 'bg-white text-lune-700' : 'bg-lune-500 text-snow')}>{group.unread > 99 ? '99+' : group.unread}</span>}
+                        </div>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              }
+              const conversation = entry.dm;
               const active = activeUsername?.toLowerCase() === conversation.username.toLowerCase();
               const mine = conversation.last_sender_id === myId;
               const warm = () => warmThread(myId, conversation.user_id);
@@ -347,6 +391,8 @@ interface RowProps {
   /** Star, forward and edit (needs the social extras migration). */
   starred: boolean; canExtras: boolean;
   onStar: (message: ThreadMessage) => void; onForward: (message: ThreadMessage) => void; onEdit: (message: ThreadMessage) => void;
+  /** In a group chat: names to show above other people's messages and in quotes, and no read ticks. */
+  group?: { names: Record<string, string> };
 }
 
 /**
@@ -354,7 +400,7 @@ interface RowProps {
  * reply, copy, delete); with a mouse, use the buttons that appear beside it. Tapping a quote jumps to
  * the message it answers.
  */
-const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAllowed, canReact: reactAllowed, canDelete, myId, peerName, flash, onReply, onJump, onReact, onDelete, onOpenImage, starred, canExtras, onStar, onForward, onEdit }: RowProps) => {
+const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAllowed, canReact: reactAllowed, canDelete, myId, peerName, flash, onReply, onJump, onReact, onDelete, onOpenImage, starred, canExtras, onStar, onForward, onEdit, group }: RowProps) => {
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -387,7 +433,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
     <span className={cn('flex items-center gap-1 text-[11px] leading-none', bare ? 'text-white/60' : mine ? 'text-white/75' : 'text-white/45')} title={new Date(message.created_at).toLocaleString()}>
       {starred && !deleted && <Star size={10} className="fill-current" aria-label="Starred" />}
       {message.edited_at && !deleted && <span>edited</span>}
-      {time}{mine && !deleted && <Ticks read={!!message.read_at} />}
+      {time}{mine && !deleted && !group && <Ticks read={!!message.read_at} />}
     </span>
   );
 
@@ -466,10 +512,15 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
   const quote = hasQuote && (
     <button type="button" onClick={() => onJump(message.reply_to_id as string)}
       className={cn('mb-1 block w-full min-w-[9rem] rounded-lg border-l-[3px] px-2 py-1 text-left transition-colors', mine ? 'border-white/85 bg-black/15 hover:bg-black/25' : 'border-lune-300 bg-white/[0.06] hover:bg-white/10')}>
-      <span className={cn('block truncate text-[13px] font-semibold leading-tight', mine ? 'text-white' : 'text-lune-300')}>{message.reply_sender_id === myId ? 'You' : peerName}</span>
+      <span className={cn('block truncate text-[13px] font-semibold leading-tight', mine ? 'text-white' : 'text-lune-300')}>{message.reply_sender_id === myId ? 'You' : group ? (group.names[message.reply_sender_id ?? ''] ?? 'Member') : peerName}</span>
       <span className="line-clamp-2 block text-[13px] leading-snug text-white/75">{message.reply_deleted ? '🚫 Deleted message' : message.reply_voice ? '🎤 Voice message' : message.reply_image ? `📷 ${message.reply_content || 'Photo'}` : message.reply_content}</span>
     </button>
   );
+
+  // In a group, the first bubble of a run from someone else says who it is from.
+  const senderLabel = group && !mine && startsRun && !deleted && !bare
+    ? <span className="mb-0.5 block max-w-[15rem] truncate px-1 text-[13px] font-semibold text-lune-300">{message.sender_name ?? group.names[message.sender_id] ?? 'Member'}</span>
+    : null;
 
   const bubbleShape = cn('tg-bubble relative min-w-0 rounded-[18px]', mine ? 'tg-out' : 'tg-in',
     endsRun ? (mine ? 'tg-tail-out rounded-br-[4px]' : 'tg-tail-in rounded-bl-[4px]') : (mine ? 'rounded-br-[6px]' : 'rounded-bl-[6px]'),
@@ -501,6 +552,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
         ) : (
           <div className={cn(bubbleShape, voice ? 'px-3 pb-1.5 pt-2.5' : picture ? 'p-1' : 'selectable whitespace-pre-wrap break-words px-3 pb-[7px] pt-[7px] text-[15.5px] leading-[1.35]')}>
             {message.forwarded && <span className={cn('flex items-center gap-1 text-[12.5px] italic leading-tight text-white/55', picture ? 'px-2 pb-1 pt-1' : 'pb-0.5')}><Forward size={12} aria-hidden />Forwarded</span>}
+            {senderLabel}
             {quote}
             {voice ? (
               <>
@@ -510,7 +562,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
             ) : picture ? (
               <>
                 <button type="button" onClick={() => onOpenImage(message)} aria-label="Open picture" className="relative block overflow-hidden rounded-[14px]">
-                  <img src={`/api/message-image/${message.image_id}`} alt={message.content || 'Picture'} loading="lazy" className="block max-h-80 w-full min-w-[10rem] max-w-[17rem] bg-black/20 object-cover" />
+                  <img src={`${group ? '/api/group-image' : '/api/message-image'}/${message.image_id}`} alt={message.content || 'Picture'} loading="lazy" className="block max-h-80 w-full min-w-[10rem] max-w-[17rem] bg-black/20 object-cover" />
                   {!message.content && <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/55 px-2 py-1">{meta}</span>}
                 </button>
                 {message.content && (
@@ -576,13 +628,15 @@ interface ComposerProps {
   replyTo: ThreadMessage | null; onCancelReply: () => void; onSent: (message: ThreadMessage) => void;
   /** A message of yours being edited: its text goes in the box and Send saves the change. */
   editing: ThreadMessage | null; onCancelEdit: () => void; onEdited: (message: ThreadMessage) => void;
+  /** peerId is a group's ID: messages go to /api/groups instead of /api/messages. */
+  group?: boolean;
 }
 
 /**
  * The message box. It owns what you are typing and the voice recorder, so each keystroke (and each
  * tick of a recording) re-renders only this box, never the whole conversation.
  */
-const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, onSent, editing, onCancelEdit, onEdited }: ComposerProps) => {
+const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, onSent, editing, onCancelEdit, onEdited, group }: ComposerProps) => {
   const recorder = useVoiceRecorder();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -643,10 +697,10 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
       }
       if (picture) {
         // A picture goes with whatever is typed as its caption.
-        onSent(await uploadChatImage<ThreadMessage>(peerId, await prepareImage(picture), content, replyId));
+        onSent(await uploadChatImage<ThreadMessage>(peerId, await prepareImage(picture), content, replyId, group ? '/api/groups' : '/api/messages'));
         setPicture(null);
       } else {
-        onSent(await api<ThreadMessage>(`/api/messages/${peerId}`, { method: 'POST', body: { content, ...(replyId ? { reply_to: replyId } : {}) } }));
+        onSent(await api<ThreadMessage>(`${group ? '/api/groups' : '/api/messages'}/${peerId}`, { method: 'POST', body: { content, ...(replyId ? { reply_to: replyId } : {}) } }));
       }
       setDraft('');
       onCancelReply();
@@ -726,7 +780,7 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
         <div className="tg-pill mb-2 flex items-center gap-3 rounded-2xl py-2 pl-3 pr-2">
           <CornerUpLeft className="h-4 w-4 shrink-0 text-lune-300" aria-hidden />
           <div className="min-w-0 flex-1 border-l-[3px] border-lune-300 pl-2.5">
-            <p className="truncate text-[13px] font-semibold text-lune-300">Replying to {replyTo.sender_id === myId ? 'yourself' : name}</p>
+            <p className="truncate text-[13px] font-semibold text-lune-300">Replying to {replyTo.sender_id === myId ? 'yourself' : group ? (replyTo.sender_name ?? name) : name}</p>
             <p className="truncate text-[13px] text-white/70">{replyTo.kind === 'voice' ? '🎤 Voice message' : replyTo.kind === 'image' ? `📷 ${replyTo.content || 'Photo'}` : replyTo.content}</p>
           </div>
           <button type="button" onClick={onCancelReply} aria-label="Cancel reply" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"><X size={17} /></button>
@@ -1186,6 +1240,257 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
   );
 };
 
+interface GroupData {
+  group: { id: string; name: string; my_role: 'admin' | 'member' };
+  members: GroupMember[]; messages: ThreadMessage[]; unreadIds: string[];
+}
+// A group has text, pictures, replies and deleting your own messages; reactions, voice notes and the rest of the
+// one-to-one extras are not part of groups yet.
+const GROUP_FEATURES: Features = { voice: false, replies: true, images: true, deletes: true, reactions: false, edits: false };
+const nothing = () => undefined;
+const groupRun = (a?: ThreadMessage, b?: ThreadMessage) => !!a && !!b && a.kind !== 'system' && b.kind !== 'system' && sameRun(a, b);
+
+/** A group chat: the messages (with who sent each), a box to write in, and the group's details. Polls while visible. */
+const GroupThread = ({ groupId, myId, unreadElsewhere, onActivity }: { groupId: string; myId: string; unreadElsewhere: number; onActivity: () => void }) => {
+  const navigate = useNavigate();
+  const [data, setData] = useState<GroupData | null>(null);
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [atBottom, setAtBottom] = useState(true);
+  const [newBelow, setNewBelow] = useState(0);
+  const [replyTo, setReplyTo] = useState<ThreadMessage | null>(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [viewer, setViewer] = useState<string | null>(null);
+  const [divider, setDivider] = useState<{ id: string; count: number } | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const lastSeen = useRef('');
+  const knownCount = useRef(0);
+  const dividerSet = useRef(false);
+  const version = useRef<string | null>(null);
+  const lastActivity = useRef(Date.now());
+
+  const messages = useMemo(() => data?.messages ?? [], [data?.messages]);
+  // Names for quotes: everyone in the group now, plus people who have since left.
+  const group = useMemo(() => {
+    const names: Record<string, string> = {};
+    for (const message of messages) if (message.sender_name) names[message.sender_id] = message.sender_name;
+    for (const member of data?.members ?? []) names[member.id] = displayNameOf(member);
+    return { names };
+  }, [data?.members, messages]);
+
+  const load = useCallback(async () => {
+    try {
+      // An unchanged group comes back as { unchanged: true }: nothing to download or redraw.
+      const result = await api<(GroupData & { v?: string }) | { unchanged: true; v: string }>(`/api/groups/${groupId}${version.current ? `?v=${version.current}` : ''}`);
+      if (result.v) version.current = result.v;
+      if ('unchanged' in result) { setLoadError(''); return; }
+      lastActivity.current = Math.max(lastActivity.current, ...result.messages.slice(-1).map(message => new Date(message.created_at).getTime()));
+      const signature = signatureOf(result.messages);
+      const same = signature === lastSeen.current;
+      if (!same) {
+        lastSeen.current = signature;
+        const arrived = result.messages.slice(knownCount.current).filter(message => message.sender_id !== myId && message.kind !== 'system').length;
+        if (arrived > 0 && knownCount.current > 0 && !stick.current) setNewBelow(count => count + arrived);
+        knownCount.current = result.messages.length;
+      }
+      // Keep the same message list when only the members or the name changed, so the scroll position never jolts.
+      setData(previous => (same && previous ? { ...result, messages: previous.messages } : result));
+      if (result.unreadIds.length) {
+        if (!dividerSet.current) {
+          dividerSet.current = true;
+          const first = result.messages.find(message => result.unreadIds.includes(message.id));
+          if (first) setDivider({ id: first.id, count: result.unreadIds.length });
+        }
+        announceMessagesChanged();
+        onActivity();
+      }
+      setLoadError('');
+    } catch (cause) {
+      setLoadError(cause instanceof ApiError && (cause.status === 404 || cause.status === 403) ? 'You’re not in this group.' : 'This group could not be loaded. Check your connection.');
+    } finally {
+      setReady(true);
+    }
+  }, [groupId, myId, onActivity]);
+
+  // Check every 4 seconds while the group is active, every 8 once it has been quiet for 2 minutes.
+  useEffect(() => {
+    let timer = 0;
+    let stopped = false;
+    const tick = async () => {
+      if (document.visibilityState === 'visible') await load();
+      if (stopped) return;
+      const quiet = Date.now() - lastActivity.current > 2 * 60 * 1000;
+      timer = window.setTimeout(() => void tick(), quiet ? 8000 : 4000);
+    };
+    void tick();
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [load]);
+
+  // When the keyboard opens or closes the visible area changes size: stay on the newest message if you were there.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const keepBottom = () => {
+      const box = scroller.current;
+      if (box && stick.current) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+    };
+    viewport.addEventListener('resize', keepBottom);
+    return () => viewport.removeEventListener('resize', keepBottom);
+  }, []);
+
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (box && stick.current) box.scrollTop = box.scrollHeight;
+  }, [messages, ready]);
+
+  const jumpToLatest = () => {
+    const box = scroller.current;
+    if (!box) return;
+    stick.current = true;
+    box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+    setNewBelow(0);
+  };
+  const startReply = useCallback((message: ThreadMessage) => setReplyTo(message), []);
+  const cancelReply = useCallback(() => setReplyTo(null), []);
+  const jumpTo = useCallback((id: string) => {
+    const target = document.getElementById(`msg-${id}`);
+    if (!target) return;
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFlashId(id);
+    setTimeout(() => setFlashId(current => (current === id ? null : current)), 1600);
+  }, []);
+
+  const appendSent = (sent: ThreadMessage) => {
+    stick.current = true;
+    lastActivity.current = Date.now();
+    setData(previous => {
+      if (!previous) return previous;
+      const next = previous.messages.some(message => message.id === sent.id) ? previous.messages : [...previous.messages, sent];
+      lastSeen.current = signatureOf(next);
+      knownCount.current = next.length;
+      return { ...previous, messages: next };
+    });
+    announceMessagesChanged();
+    onActivity();
+  };
+
+  const patchMessage = useCallback((id: string, change: (message: ThreadMessage) => ThreadMessage) => {
+    setData(previous => {
+      if (!previous) return previous;
+      const next = previous.messages.map(message => (message.id === id ? change(message) : message));
+      lastSeen.current = signatureOf(next);
+      return { ...previous, messages: next };
+    });
+  }, []);
+
+  const askDelete = useCallback((message: ThreadMessage) => setConfirm({
+    title: 'Delete this message?',
+    description: 'It is deleted for everyone in this group. This can’t be undone.',
+    action: 'Delete',
+    run: async () => {
+      await api(`/api/group-message/${message.id}`, { method: 'DELETE' });
+      patchMessage(message.id, current => ({ ...current, deleted: true, content: '', image_id: null }));
+      announceMessagesChanged();
+      onActivity();
+    },
+  }), [patchMessage, onActivity]);
+
+  const openImage = useCallback((message: ThreadMessage) => { if (message.image_id) setViewer(`/api/group-image/${message.image_id}`); }, []);
+
+  const name = data?.group.name ?? 'Group';
+  const days = useMemo(() => {
+    const out: { key: string; label: string; items: { message: ThreadMessage; index: number }[] }[] = [];
+    messages.forEach((message, index) => {
+      const key = format(new Date(message.created_at), 'yyyy-MM-dd');
+      const last = out[out.length - 1];
+      if (last && last.key === key) last.items.push({ message, index });
+      else out.push({ key, label: dayLabel(message.created_at), items: [{ message, index }] });
+    });
+    return out;
+  }, [messages]);
+
+  return (
+    <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <header className="flex items-center gap-2 px-3 pb-2 pt-3">
+        <Link to="/messages" aria-label="Back to conversations" className="tg-pill flex h-11 shrink-0 items-center gap-1 rounded-full pl-2.5 pr-3.5 text-white md:hidden">
+          <ArrowLeft size={20} />
+          {unreadElsewhere > 0 && <span className="rounded-full bg-lune-500 px-1.5 text-[12px] font-semibold leading-5">{unreadElsewhere > 999 ? '999+' : unreadElsewhere}</span>}
+        </Link>
+        <button type="button" onClick={() => data && setInfoOpen(true)} aria-label="Group details" className="tg-pill flex h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-4 text-center transition-colors hover:bg-white/[0.08]">
+          <span className="max-w-full truncate text-[15px] font-semibold leading-tight">{name}</span>
+          <span className="max-w-full truncate text-[12px] leading-tight text-white/55">{data ? `${data.members.length} ${data.members.length === 1 ? 'person' : 'people'} · tap for details` : ' '}</span>
+        </button>
+        <button type="button" onClick={() => data && setInfoOpen(true)} aria-label="Group details" title="Group details" className="shrink-0 rounded-full ring-2 ring-white/15 transition-shadow hover:ring-lune-300/60"><GroupAvatar size="h-11 w-11" /></button>
+      </header>
+
+      <div className="relative min-h-0 flex-1">
+        <div ref={scroller}
+          onScroll={event => {
+            const box = event.currentTarget;
+            const near = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
+            stick.current = near;
+            setAtBottom(near);
+            if (near) setNewBelow(0);
+          }}
+          className="tg-fade h-full overflow-y-auto overscroll-contain px-3 py-3 sm:px-5" aria-live="polite" aria-label={`Group ${name}`}>
+          {!ready && <ThreadSkeleton />}
+          {ready && loadError && !data && (
+            <div className="flex flex-col items-center gap-4 py-14 text-center">
+              <p role="alert" className="tg-pill rounded-2xl px-5 py-3 text-sm text-red-200">{loadError}</p>
+              <Button asChild variant="outline" className="rounded-full"><Link to="/messages">Back to messages</Link></Button>
+            </div>
+          )}
+          {days.map(day => (
+            <section key={day.key} aria-label={day.label}>
+              <div className="sticky top-1 z-10 flex justify-center py-1.5"><span className="tg-pill rounded-full px-3 py-1 text-[12px] font-medium text-white/85">{day.label}</span></div>
+              {day.items.map(({ message, index }) => (
+                <Fragment key={message.id}>
+                  {divider?.id === message.id && (
+                    <div role="separator" className="my-3 flex items-center gap-3 px-2 text-[12px] font-semibold text-lune-200">
+                      <span className="h-px flex-1 bg-lune-300/35" />{divider.count} unread message{divider.count === 1 ? '' : 's'}<span className="h-px flex-1 bg-lune-300/35" />
+                    </div>
+                  )}
+                  {message.kind === 'system' ? (
+                    <div className="my-2.5 flex justify-center px-2"><span className="tg-pill max-w-[88%] rounded-full px-3.5 py-1 text-center text-[12.5px] leading-snug text-white/70">{message.content}</span></div>
+                  ) : (
+                    <MessageRow message={message} mine={message.sender_id === myId}
+                      startsRun={!groupRun(messages[index - 1], message)} endsRun={!groupRun(message, messages[index + 1])}
+                      canReply canReact={false} canDelete myId={myId} peerName={name} flash={flashId === message.id}
+                      onReply={startReply} onJump={jumpTo} onReact={nothing} onDelete={askDelete} onOpenImage={openImage}
+                      starred={false} canExtras={false} onStar={nothing} onForward={nothing} onEdit={nothing} group={group} />
+                  )}
+                </Fragment>
+              ))}
+            </section>
+          ))}
+        </div>
+
+        {!atBottom && (
+          <button type="button" onClick={jumpToLatest} aria-label={newBelow ? `Jump to latest, ${newBelow} new` : 'Jump to latest message'}
+            className="tg-pill absolute bottom-3 right-4 z-20 flex h-11 w-11 items-center justify-center rounded-full text-white transition-transform hover:scale-105">
+            <ChevronDown size={22} />
+            {newBelow > 0 && <span className="absolute -top-1.5 -right-1 min-w-[1.25rem] rounded-full bg-lune-500 px-1 text-center text-[11px] font-semibold leading-5">{newBelow}</span>}
+          </button>
+        )}
+      </div>
+
+      {data && (
+        <Composer peerId={groupId} group myId={myId} name={name} features={GROUP_FEATURES} replyTo={replyTo} onCancelReply={cancelReply} onSent={appendSent} editing={null} onCancelEdit={nothing} onEdited={nothing} />
+      )}
+      {confirm && <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />}
+      {viewer && <Lightbox images={[viewer]} start={0} onClose={() => setViewer(null)} />}
+      {data && (
+        <GroupInfoDialog open={infoOpen} onClose={() => setInfoOpen(false)} group={data.group} members={data.members} myId={myId}
+          onChanged={() => { version.current = null; void load(); onActivity(); }}
+          onLeft={() => { announceMessagesChanged(); onActivity(); navigate('/messages'); }} />
+      )}
+    </div>
+  );
+};
+
 /** A chat on a phone takes the whole visible screen (above the keyboard), over the bottom bar. */
 const MobileChatShell = ({ children }: { children: ReactNode }) => {
   const box = useVisualViewport();
@@ -1209,9 +1514,11 @@ const toProfile = (conversation: Conversation): PublicProfile => ({
   avatar_url: conversation.avatar_url, wallet_address: null, bio: '',
 });
 
-const MessagesView = ({ username, myId }: { username?: string; myId: string }) => {
+const MessagesView = ({ username, groupId, myId }: { username?: string; groupId?: string; myId: string }) => {
   const { getProfileByUsername } = useSocial();
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [groups, setGroups] = useState<GroupSummary[]>([]);
+  const [groupsAvailable, setGroupsAvailable] = useState(false);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState('');
   const [fetched, setFetched] = useState<PublicProfile | null>(null);
@@ -1219,8 +1526,13 @@ const MessagesView = ({ username, myId }: { username?: string; myId: string }) =
 
   const loadList = useCallback(async () => {
     try {
-      const data = await api<{ items: Conversation[] }>('/api/messages');
+      // Groups are a separate list: if it can't be loaded the one-to-one chats still show.
+      const [data, groupData] = await Promise.all([
+        api<{ items: Conversation[] }>('/api/messages'),
+        api<{ items: GroupSummary[]; available?: boolean }>('/api/groups').catch(() => null),
+      ]);
       setConversations(data.items);
+      if (groupData) { setGroups(groupData.items); setGroupsAvailable(groupData.available !== false); }
       setListError('');
     } catch {
       setListError('Your conversations could not be loaded. Check your connection.');
@@ -1253,12 +1565,15 @@ const MessagesView = ({ username, myId }: { username?: string; myId: string }) =
     return () => { active = false; };
   }, [username, knownPeer, lookedUp, getProfileByUsername]);
 
-  const showThread = !!username;
+  const showThread = !!username || !!groupId;
   const isMobile = useIsMobile();
-  const unreadElsewhere = conversations.reduce((total, conversation) => total + (conversation.user_id === peer?.id ? 0 : conversation.unread), 0);
+  const unreadElsewhere = conversations.reduce((total, conversation) => total + (conversation.user_id === peer?.id ? 0 : conversation.unread), 0)
+    + groups.reduce((total, group) => total + (group.id === groupId ? 0 : group.unread), 0);
   const threadContent = (
     <>
-      {!showThread ? (
+      {groupId ? (
+        <GroupThread key={groupId} groupId={groupId} myId={myId} unreadElsewhere={unreadElsewhere} onActivity={loadList} />
+      ) : !showThread ? (
         <div className="flex flex-1 items-center justify-center p-6"><div className="tg-pill rounded-3xl px-8 py-10"><EmptyState icon={MessageCircle} title="Your messages">Pick a conversation, or search for someone to start a new one.</EmptyState></div></div>
       ) : peer ? (
         peer.id === myId
@@ -1279,7 +1594,7 @@ const MessagesView = ({ username, myId }: { username?: string; myId: string }) =
     <div className="lune-dark relative isolate mx-auto grid h-[calc(100dvh-10rem)] min-h-[30rem] max-w-6xl grid-cols-[minmax(0,1fr)] overflow-hidden rounded-3xl border border-white/15 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] md:grid-cols-[22rem_minmax(0,1fr)]">
       <ChatWallpaper />
       <aside className={cn('relative z-10 flex min-h-0 min-w-0 flex-col border-white/10 bg-[rgba(12,8,24,0.55)] backdrop-blur-2xl md:border-r', showThread && 'hidden md:flex')}>
-        <ConversationList conversations={conversations} loading={listLoading} error={listError} activeUsername={username} myId={myId} onRetry={() => void loadList()} />
+        <ConversationList conversations={conversations} groups={groups} groupsAvailable={groupsAvailable} loading={listLoading} error={listError} activeUsername={username} activeGroupId={groupId} myId={myId} onRetry={() => void loadList()} />
       </aside>
       {showThread && isMobile
         // On phones an open chat takes the whole visible screen, above the bottom bar and the keyboard.
@@ -1290,7 +1605,7 @@ const MessagesView = ({ username, myId }: { username?: string; myId: string }) =
 };
 
 const Messages = () => {
-  const { username } = useParams();
+  const { username, groupId } = useParams();
   const { user, loading } = useWallet();
 
   return (
@@ -1303,7 +1618,7 @@ const Messages = () => {
           <div className="flex justify-center gap-3 pb-8"><Button asChild className="lune-btn"><Link to="/signin">Log in</Link></Button><Button asChild variant="outline"><Link to="/signup">Create account</Link></Button></div>
         </div>
       ) : (
-        <MessagesView key={user.id} username={username} myId={user.id} />
+        <MessagesView key={user.id} username={username} groupId={groupId} myId={user.id} />
       )}
     </Layout>
   );
