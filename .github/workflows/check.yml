@@ -1,0 +1,52 @@
+# Runs on every push to main and on every pull request, so a broken change shows up as a red cross on
+# GitHub within a few minutes instead of being discovered on the live site.
+#   - Type-check:  the app and the server code compile.
+#   - Tests:       payments, wallet sign-in and sessions, upload file types, link-preview safety.
+#   - Build:       the same build Vercel runs.
+#   - Lint:        reported but does not block (it has old style warnings and errors to clean up).
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push cancels the check still running for an older one.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm run typecheck
+
+      - name: Tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Lint (does not block)
+        run: pnpm run lint
+        continue-on-error: true

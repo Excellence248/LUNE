@@ -16,7 +16,7 @@ export default defineConfig(({ command }) => ({
     // Vercel's image service resizes uploaded pictures and avatars (see src/lib/images.ts), so phones
     // don't decode full-size photos while scrolling. Keep the sizes in step with that file.
     vercel: { config: { images: { sizes: [64, 128, 256, 640, 960, 1280], domains: [], formats: ["image/webp"], minimumCacheTTL: 2678400,
-      localPatterns: [{ pathname: "^/api/(?:media|avatars)/[0-9a-f-]+$" }] } } },
+      localPatterns: [{ pathname: "^/api/(?:media|avatars)/[0-9a-f-]+$" }] } } as never },
   }), dyadComponentTagger(), react()],
   resolve: {
     alias: {
