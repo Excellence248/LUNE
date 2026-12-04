@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatDistanceToNowStrict } from 'date-fns';
-import { Eye, ImagePlus, Loader2, Plus, SendHorizontal, Trash2, Type, X } from 'lucide-react';
+import { Eye, Flag, ImagePlus, Loader2, Plus, SendHorizontal, Trash2, Type, X } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,8 @@ import { PICTURE_TYPES, prepareImage, sized } from '@/lib/images';
 import { displayNameOf } from '@/lib/names';
 import { cn } from '@/lib/utils';
 import { useWallet } from '@/context/WalletContext';
+import ReportDialog from '@/components/lune/ReportDialog';
+import type { ReportTarget } from '@/context/SocialContext';
 import { showError, showSuccess } from '@/utils/toast';
 
 /*
@@ -52,6 +54,7 @@ const StoryViewer = ({ groups, start, myId, onClose, onSeen, onDeleted }: {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
   const [viewers, setViewers] = useState<{ id: string; username: string; display_name: string; avatar_url: string; viewed_at: string }[] | null>(null);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const group = groups[groupIndex];
   const story = group?.stories[storyIndex];
   const mine = group?.user.id === myId;
@@ -79,7 +82,7 @@ const StoryViewer = ({ groups, start, myId, onClose, onSeen, onDeleted }: {
   }, [story, mine, onSeen]);
 
   // The progress bar runs while the story is on screen, loaded, and not held, typed into or showing viewers.
-  const stopped = paused || !loaded || !!viewers || reply.length > 0 || sending;
+  const stopped = paused || !loaded || !!viewers || reply.length > 0 || sending || !!reporting;
   useEffect(() => {
     if (!story || stopped) return;
     const length = story.media_url ? PHOTO_MS : TEXT_MS;
@@ -184,10 +187,13 @@ const StoryViewer = ({ groups, start, myId, onClose, onSeen, onDeleted }: {
           <div className="mt-3 flex items-center gap-2.5">
             <Avatar className="h-9 w-9"><AvatarImage src={sized(group.user.avatar_url, 128)} /><AvatarFallback>{group.user.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
             <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{mine ? 'Your story' : displayNameOf(group.user)} <span className="font-normal text-white/65">{formatDistanceToNowStrict(new Date(story.created_at))}</span></p>
+            {!mine && <button type="button" onClick={() => setReporting({ type: 'story', id: story.id, label: `Story by @${group.user.username}` })} aria-label="Report this story" title="Report" className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 hover:bg-white/15"><Flag size={17} /></button>}
             {mine && <button type="button" onClick={() => void remove()} aria-label="Delete this story" className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 hover:bg-white/15"><Trash2 size={18} /></button>}
             <button type="button" onClick={onClose} aria-label="Close stories" className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/15"><X size={22} /></button>
           </div>
         </div>
+
+        {reporting && <ReportDialog target={reporting} onClose={() => setReporting(null)} />}
 
         {/* Bottom: who watched (yours) or a reply that goes to their messages (theirs) */}
         <div className="relative z-20 mt-auto bg-gradient-to-t from-black/70 to-transparent px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-8">

@@ -13,6 +13,12 @@ type Pending =
   | { kind: 'suspend'; report: AdminReport }
   | { kind: 'review'; report: AdminReport; outcome: 'resolved' | 'dismissed' };
 
+// What each kind of report is about, in words.
+const NOUN: Record<AdminReport['target_type'], string> = { post: 'post', reply: 'reply', profile: 'account', story: 'story', message: 'chat message', group_message: 'group message' };
+// Stories expire and messages can be deleted by their sender, so these keep a copy of what was reported.
+const KEEPS_COPY: AdminReport['target_type'][] = ['story', 'message', 'group_message'];
+const ARTICLE: Record<AdminReport['target_type'], string> = { post: 'Post', reply: 'Reply', profile: 'Account', story: 'Story', message: 'Chat message', group_message: 'Group message' };
+
 const REASONS: Record<string, string> = {
   spam: 'Spam', scam: 'Scam or fraud', harassment: 'Harassment', hate: 'Hate speech', violence: 'Violence or threats',
   sexual: 'Sexual content', impersonation: 'Impersonation', other: 'Something else',
@@ -26,8 +32,10 @@ const Reports = ({ can }: { can: (permission: string) => boolean }) => {
   const run = async (action: Pending, { reason, until }: ActionValues) => {
     const { report } = action;
     if (action.kind === 'remove') {
-      await api(`/api/admin/${report.target_type === 'post' ? 'posts' : 'replies'}/${report.target_id}/remove`, { method: 'POST', body: { reason } });
-      showSuccess(`The ${report.target_type} was removed and its reports closed`);
+      const kind = report.target_type;
+      if (kind === 'message' || kind === 'group_message') await api(`/api/admin/chat-messages/${report.target_id}/remove`, { method: 'POST', body: { reason, kind } });
+      else await api(`/api/admin/${kind === 'post' ? 'posts' : kind === 'story' ? 'stories' : 'replies'}/${report.target_id}/remove`, { method: 'POST', body: { reason } });
+      showSuccess(`The ${NOUN[kind]} was removed and its reports closed`);
     } else if (action.kind === 'suspend') {
       await api(`/api/admin/members/${report.target_profile_id}/suspend`, { method: 'POST', body: { reason, until } });
       showSuccess(`@${report.target_username} is suspended`);
@@ -55,22 +63,35 @@ const Reports = ({ can }: { can: (permission: string) => boolean }) => {
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-medium text-red-200"><Flag className="h-3 w-3" />{REASONS[report.reason] ?? report.reason}</span>
                 <span className="text-muted-foreground">
-                  {report.target_type === 'profile' ? 'Account' : report.target_type === 'post' ? 'Post' : 'Reply'} by <span className="font-medium text-foreground">{report.target_username ? `@${report.target_username}` : 'a deleted member'}</span>
+                  {ARTICLE[report.target_type]} by <span className="font-medium text-foreground">{report.target_username ? `@${report.target_username}` : 'a deleted member'}</span>
                   {' · '}reported by {report.reporter_username ? `@${report.reporter_username}` : 'a deleted member'} · {formatDate(report.created_at)}
                 </span>
                 {report.open_reports > 1 && report.status === 'open' && <span className="text-xs text-amber-300">{report.open_reports} open reports</span>}
               </p>
               {report.target_type !== 'profile' && (
-                report.removed
-                  ? <p className="text-sm italic text-muted-foreground">This {report.target_type} has been removed.</p>
-                  : <p className="whitespace-pre-wrap break-words rounded-xl border border-border bg-background/50 p-3 text-sm">{report.content}{report.image_url && <a href={report.image_url} target="_blank" rel="noreferrer" className="mt-1 block text-lune-300 underline">View attached image</a>}</p>
+                report.removed && !KEEPS_COPY.includes(report.target_type)
+                  ? <p className="text-sm italic text-muted-foreground">This {NOUN[report.target_type]} has been removed.</p>
+                  : (
+                    <div className="space-y-1.5">
+                      {report.removed && <p className="text-xs italic text-muted-foreground">This {NOUN[report.target_type]} has since been removed or deleted. This is the copy kept when it was reported.</p>}
+                      <p className="whitespace-pre-wrap break-words rounded-xl border border-border bg-background/50 p-3 text-sm">
+                        {report.content || <span className="italic text-muted-foreground">No text.</span>}
+                        {report.image_url && <a href={report.image_url} target="_blank" rel="noreferrer" className="mt-1 block text-lune-300 underline">View attached image</a>}
+                      </p>
+                      {report.chat_picture && (
+                        <a href={`/api/admin/reports/${report.id}/picture`} target="_blank" rel="noreferrer" className="inline-block">
+                          <img src={`/api/admin/reports/${report.id}/picture`} alt="Picture in the reported message" loading="lazy" className="max-h-48 rounded-xl border border-border" onError={event => { event.currentTarget.style.display = 'none'; }} />
+                        </a>
+                      )}
+                    </div>
+                  )
               )}
               {report.details && <p className="text-sm text-muted-foreground">“{report.details}”</p>}
             </div>
             {report.status === 'open' && (
               <div className="flex shrink-0 flex-wrap gap-2">
                 {can('content.remove_any') && report.target_type !== 'profile' && !report.removed && (
-                  <Button size="sm" variant="destructive" onClick={() => setPending({ kind: 'remove', report })}>Remove {report.target_type}</Button>
+                  <Button size="sm" variant="destructive" onClick={() => setPending({ kind: 'remove', report })}>Remove {NOUN[report.target_type]}</Button>
                 )}
                 {can('member.suspend') && report.target_profile_id && (
                   <Button size="sm" variant="outline" onClick={() => setPending({ kind: 'suspend', report })}>Suspend</Button>
@@ -90,7 +111,7 @@ const Reports = ({ can }: { can: (permission: string) => boolean }) => {
 
       {pending && (
         <ActionDialog
-          title={pending.kind === 'remove' ? `Remove this ${pending.report.target_type}?` : pending.kind === 'suspend' ? `Suspend @${pending.report.target_username}?` : pending.outcome === 'resolved' ? 'Mark this report resolved?' : 'Dismiss this report?'}
+          title={pending.kind === 'remove' ? `Remove this ${NOUN[pending.report.target_type]}?` : pending.kind === 'suspend' ? `Suspend @${pending.report.target_username}?` : pending.outcome === 'resolved' ? 'Mark this report resolved?' : 'Dismiss this report?'}
           description={pending.kind === 'remove' ? 'It disappears for everyone and every open report about it is closed. A copy is kept in the audit log.'
             : pending.kind === 'suspend' ? 'They can still sign in and read, but cannot post, reply, like, repost, follow or edit their profile.'
             : pending.outcome === 'resolved' ? 'Use this when you dealt with it another way. The content stays up.' : 'Use this when nothing breaks the rules. The content stays up.'}

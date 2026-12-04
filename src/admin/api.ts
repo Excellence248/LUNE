@@ -88,7 +88,7 @@ export interface AdminCommunity {
 
 export interface AdminReport {
   id: string;
-  target_type: 'post' | 'reply' | 'profile';
+  target_type: 'post' | 'reply' | 'profile' | 'story' | 'message' | 'group_message';
   target_id: string;
   target_profile_id: string | null;
   target_username: string | null;
@@ -101,12 +101,14 @@ export interface AdminReport {
   content: string | null;
   image_url: string | null;
   removed: boolean;
+  /** A chat message that came with a picture (admins can open it from the report). */
+  chat_picture?: boolean;
   open_reports: number;
 }
 
 export interface AuditEntry {
   id: string;
-  action: 'suspend' | 'reinstate' | 'remove_post' | 'remove_reply' | 'grant_badge' | 'revoke_badge' | 'resolve_report' | 'dismiss_report' | 'remove_community';
+  action: 'suspend' | 'reinstate' | 'remove_post' | 'remove_reply' | 'grant_badge' | 'revoke_badge' | 'resolve_report' | 'dismiss_report' | 'remove_community' | 'remove_story' | 'remove_message';
   reason: string;
   details: { content?: string; expires_at?: string | null; tier?: BadgeTier | null };
   created_at: string;

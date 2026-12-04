@@ -18,7 +18,7 @@ const REASONS: { value: string; label: string }[] = [
   { value: 'other', label: 'Something else' },
 ];
 
-const NOUNS: Record<ReportTarget['type'], string> = { post: 'post', reply: 'reply', profile: 'account' };
+const NOUNS: Record<ReportTarget['type'], string> = { post: 'post', reply: 'reply', profile: 'account', story: 'story', message: 'message', group_message: 'message' };
 
 /** Sends a report to the Lune admins. Reporting is private: the reported member is not told who reported them. */
 const ReportDialog = ({ target, onClose }: { target: ReportTarget; onClose: () => void }) => {
@@ -50,7 +50,7 @@ const ReportDialog = ({ target, onClose }: { target: ReportTarget; onClose: () =
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>Report this {NOUNS[target.type]}</DialogTitle>
-            <DialogDescription>{target.label ? `${target.label}. ` : ''}Admins review every report. The member won’t see who reported them.</DialogDescription>
+            <DialogDescription>{target.label ? `${target.label}. ` : ''}Admins review every report. The member won’t see who reported them.{target.type === 'message' || target.type === 'group_message' ? ' Only this message is shared with them, not the rest of the chat.' : ''}</DialogDescription>
           </DialogHeader>
           <fieldset className="grid grid-cols-2 gap-2">
             <legend className="sr-only">Reason</legend>

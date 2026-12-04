@@ -1,7 +1,7 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Archive, ArrowLeft, BellOff, Check, CheckCheck, ChevronDown, Copy, CornerUpLeft, EllipsisVertical, Forward, ImagePlus, Info, Loader2, MessageCircle, Mic, MoreHorizontal, Palette, Pencil, Phone, Pin, Search, SendHorizontal, Smile, Star, Trash2, Users, Video, X } from 'lucide-react';
+import { Archive, ArrowLeft, BellOff, Check, CheckCheck, ChevronDown, Copy, CornerUpLeft, EllipsisVertical, Flag, Forward, ImagePlus, Info, Loader2, MessageCircle, Mic, MoreHorizontal, Palette, Pencil, Phone, Pin, Search, SendHorizontal, Smile, Star, Trash2, Users, Video, X } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ShareToChat from '@/components/lune/ShareToChat';
 import { GroupAvatar, GroupInfoDialog, NewGroupDialog, type GroupMember, type GroupSummary } from '@/components/lune/GroupDialogs';
@@ -19,7 +19,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from '@/components/ui/input';
 import AppearancePanel from '@/components/lune/AppearancePanel';
 import VoiceBubble from '@/components/lune/VoiceBubble';
-import { useSocial, type PublicProfile } from '@/context/SocialContext';
+import ReportDialog from '@/components/lune/ReportDialog';
+import { useSocial, type PublicProfile, type ReportTarget } from '@/context/SocialContext';
 import { useCall } from '@/context/CallContext';
 import { useWallet } from '@/context/WalletContext';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -393,6 +394,8 @@ interface RowProps {
   onStar: (message: ThreadMessage) => void; onForward: (message: ThreadMessage) => void; onEdit: (message: ThreadMessage) => void;
   /** In a group chat: names to show above other people's messages and in quotes, and no read ticks. */
   group?: { names: Record<string, string> };
+  /** Report someone else's message to the admins. */
+  onReport?: (message: ThreadMessage) => void;
 }
 
 /**
@@ -400,7 +403,7 @@ interface RowProps {
  * reply, copy, delete); with a mouse, use the buttons that appear beside it. Tapping a quote jumps to
  * the message it answers.
  */
-const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAllowed, canReact: reactAllowed, canDelete, myId, peerName, flash, onReply, onJump, onReact, onDelete, onOpenImage, starred, canExtras, onStar, onForward, onEdit, group }: RowProps) => {
+const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAllowed, canReact: reactAllowed, canDelete, myId, peerName, flash, onReply, onJump, onReact, onDelete, onOpenImage, starred, canExtras, onStar, onForward, onEdit, group, onReport }: RowProps) => {
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -423,7 +426,8 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
   const canForward = canExtras && !deleted && (message.kind === 'text' || picture);
   // Your own text messages can be edited for 15 minutes, like WhatsApp.
   const mayEdit = canExtras && mine && !deleted && message.kind === 'text' && Date.now() - new Date(message.created_at).getTime() < EDIT_WINDOW_MS;
-  const hasMenu = canReply || canReact || mayDelete || copyable || canStar;
+  const canReport = !!onReport && !mine && !deleted && message.kind !== 'system';
+  const hasMenu = canReply || canReact || mayDelete || copyable || canStar || canReport;
   // Room kept at the end of the text for the time (and "edited", the star, the ticks) to sit in.
   const metaRoom = `${(mine ? 4.6 : 3.4) + (message.edited_at ? 2.7 : 0) + (starred ? 0.9 : 0)}rem`;
   const bare = !deleted && !voice && !picture && !message.reply_to_id && isEmojiOnly(message.content);
@@ -604,6 +608,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
               {canStar && <button role="menuitem" type="button" onClick={() => { setMenu(false); onStar(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Star size={14} className={starred ? 'fill-amber-300 text-amber-300' : undefined} />{starred ? 'Unstar' : 'Star'}</button>}
               {canForward && <button role="menuitem" type="button" onClick={() => { setMenu(false); onForward(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Forward size={14} />Forward</button>}
               {mayEdit && <button role="menuitem" type="button" onClick={() => { setMenu(false); onEdit(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Pencil size={14} />Edit</button>}
+              {canReport && <button role="menuitem" type="button" onClick={() => { setMenu(false); onReport?.(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-red-300 active:bg-white/10"><Flag size={14} />Report</button>}
               {mayDelete && <button role="menuitem" type="button" onClick={() => { setMenu(false); onDelete(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-red-300 active:bg-white/10"><Trash2 size={14} />Delete</button>}
             </div>
           </div>
@@ -1030,6 +1035,8 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
   }), [patchMessage, onActivity]);
 
   const openImage = useCallback((message: ThreadMessage) => { if (message.image_id) setViewer(`/api/message-image/${message.image_id}`); }, []);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
+  const reportMessage = useCallback((message: ThreadMessage) => setReporting({ type: 'message', id: message.id, label: `Message from @${peer.username}` }), [peer.username]);
 
   const toggleStar = useCallback(async (message: ThreadMessage) => {
     const next = !starredIds.has(message.id);
@@ -1202,7 +1209,7 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
                     startsRun={!sameRun(messages[index - 1], message)} endsRun={!sameRun(message, messages[index + 1])}
                     canReply={canReply} canReact={!!features.reactions && !blocked} canDelete={!!features.deletes} myId={myId} peerName={name} flash={flashId === message.id}
                     onReply={startReply} onJump={jumpTo} onReact={react} onDelete={askDelete} onOpenImage={openImage}
-                    starred={starredIds.has(message.id)} canExtras={!!features.edits && !blocked} onStar={toggleStar} onForward={startForward} onEdit={startEdit} />
+                    starred={starredIds.has(message.id)} canExtras={!!features.edits && !blocked} onStar={toggleStar} onForward={startForward} onEdit={startEdit} onReport={reportMessage} />
                 </Fragment>
               ))}
             </section>
@@ -1232,6 +1239,7 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
       )}
       {confirm && <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />}
       {viewer && <Lightbox images={[viewer]} start={0} onClose={() => setViewer(null)} />}
+      {reporting && <ReportDialog target={reporting} onClose={() => setReporting(null)} />}
       {forwarding && (
         <ShareToChat title="Forward to…" onClose={() => setForwarding(null)}
           link={async ids => { const result = await api<{ sent: number }>(`/api/message/${forwarding.id}/forward`, { method: 'POST', body: { to: ids } }); announceMessagesChanged(); onActivity(); return result.sent; }} />
@@ -1399,6 +1407,8 @@ const GroupThread = ({ groupId, myId, unreadElsewhere, onActivity }: { groupId: 
   }), [patchMessage, onActivity]);
 
   const openImage = useCallback((message: ThreadMessage) => { if (message.image_id) setViewer(`/api/group-image/${message.image_id}`); }, []);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
+  const reportMessage = useCallback((message: ThreadMessage) => setReporting({ type: 'group_message', id: message.id, label: `Message from ${message.sender_name ?? 'a member'}` }), []);
 
   const name = data?.group.name ?? 'Group';
   const days = useMemo(() => {
@@ -1460,7 +1470,7 @@ const GroupThread = ({ groupId, myId, unreadElsewhere, onActivity }: { groupId: 
                       startsRun={!groupRun(messages[index - 1], message)} endsRun={!groupRun(message, messages[index + 1])}
                       canReply canReact={false} canDelete myId={myId} peerName={name} flash={flashId === message.id}
                       onReply={startReply} onJump={jumpTo} onReact={nothing} onDelete={askDelete} onOpenImage={openImage}
-                      starred={false} canExtras={false} onStar={nothing} onForward={nothing} onEdit={nothing} group={group} />
+                      starred={false} canExtras={false} onStar={nothing} onForward={nothing} onEdit={nothing} group={group} onReport={reportMessage} />
                   )}
                 </Fragment>
               ))}
@@ -1482,6 +1492,7 @@ const GroupThread = ({ groupId, myId, unreadElsewhere, onActivity }: { groupId: 
       )}
       {confirm && <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />}
       {viewer && <Lightbox images={[viewer]} start={0} onClose={() => setViewer(null)} />}
+      {reporting && <ReportDialog target={reporting} onClose={() => setReporting(null)} />}
       {data && (
         <GroupInfoDialog open={infoOpen} onClose={() => setInfoOpen(false)} group={data.group} members={data.members} myId={myId}
           onChanged={() => { version.current = null; void load(); onActivity(); }}

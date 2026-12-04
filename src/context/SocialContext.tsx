@@ -100,7 +100,7 @@ export interface Notification {
 
 /** Something a member can report: a post, a reply or a profile. `label` describes it in the dialog. */
 export interface ReportTarget {
-  type: 'post' | 'reply' | 'profile';
+  type: 'post' | 'reply' | 'profile' | 'story' | 'message' | 'group_message';
   id: string;
   label?: string;
 }
