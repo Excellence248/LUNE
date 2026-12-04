@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bell, BellOff, X, Volume2, VolumeX } from 'lucide-react';
 import { usePush } from '@/hooks/usePush';
+import { androidApp, useAndroidNotifications } from '@/lib/androidApp';
 import { useWallet } from '@/context/WalletContext';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
@@ -62,7 +63,42 @@ const PushKinds = () => {
 };
 
 /** The on/off switch for notifications on this device, with the reason when it can't be turned on. */
+/** Inside the Android app: the phone's own notification switch, and the battery setting it needs on Huawei. */
+const AppPushSetting = () => {
+  const { user } = useWallet();
+  const { app, enabled, batteryRestricted } = useAndroidNotifications();
+  if (!app) return null;
+  return (
+    <div>
+      <div className="flex items-start gap-4">
+        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-lune-500/15 text-lune-300">{enabled ? <Bell size={18} /> : <BellOff size={18} />}</span>
+        <div className="min-w-0 flex-1">
+          <p className="font-display font-semibold text-white">Notifications on this phone</p>
+          <p className="mt-0.5 text-sm text-white/50">{enabled
+            ? 'On. New messages and calls pop up on your screen, and the Lune icon shows how many are unread.'
+            : 'Off. Turn them on to see new messages and calls pop up, with the number on the Lune icon.'}</p>
+        </div>
+        <button onClick={() => (enabled ? app.openNotificationSettings() : app.requestNotifications())} className={enabled ? 'h-9 shrink-0 rounded-full border border-white/15 px-4 text-sm text-white/70 hover:text-white' : 'lune-btn h-9 shrink-0 px-5 text-sm'}>
+          {enabled ? 'Phone settings' : 'Turn on'}
+        </button>
+      </div>
+      {enabled && batteryRestricted && (
+        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+          <p className="min-w-0 flex-1">To get messages the moment they arrive, let Lune run in the background. On Huawei, also open Settings → Battery → App launch → Lune and choose Manage manually.</p>
+          <button onClick={() => app.openBatterySettings()} className="lune-btn h-8 shrink-0 px-4 text-xs">Allow</button>
+        </div>
+      )}
+      {user && <PushKinds />}
+    </div>
+  );
+};
+
 export const PushSetting = () => {
+  if (androidApp()) return <AppPushSetting />;
+  return <BrowserPushSetting />;
+};
+
+const BrowserPushSetting = () => {
   const { user } = useWallet();
   const { state, busy, enable, disable } = usePush();
   const toggle = async () => {
@@ -100,9 +136,22 @@ export const PushSetting = () => {
 export const PushBanner = () => {
   const { user } = useWallet();
   const { state, busy, enable } = usePush();
+  const phone = useAndroidNotifications();
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(DISMISSED) === '1'; } catch { return false; } });
-  if (!user || hidden || state !== 'off') return null;
   const dismiss = () => { setHidden(true); try { localStorage.setItem(DISMISSED, '1'); } catch { /* private mode */ } };
+  // In the Android app the phone asks: one tap brings up its notification permission.
+  if (phone.app) {
+    if (!user || hidden || phone.enabled) return null;
+    return (
+      <div className="mx-4 mt-4 flex items-center gap-3 rounded-2xl border border-lune-400/25 bg-lune-500/10 px-4 py-3 md:mx-10 xl:mx-auto xl:w-full xl:max-w-3xl">
+        <Bell size={18} className="shrink-0 text-lune-300" />
+        <p className="min-w-0 flex-1 text-sm text-white/80">Turn on notifications to see new messages pop up, with the count on the Lune icon.</p>
+        <button onClick={() => phone.app?.requestNotifications()} className="lune-btn h-8 shrink-0 px-4 text-xs">Turn on</button>
+        <button onClick={dismiss} aria-label="Not now" className="shrink-0 text-white/40 hover:text-white"><X size={16} /></button>
+      </div>
+    );
+  }
+  if (!user || hidden || state !== 'off') return null;
   return (
     <div className="mx-4 mt-4 flex items-center gap-3 rounded-2xl border border-lune-400/25 bg-lune-500/10 px-4 py-3 md:mx-10 xl:mx-auto xl:w-full xl:max-w-3xl">
       <Bell size={18} className="shrink-0 text-lune-300" />

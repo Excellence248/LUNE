@@ -91,6 +91,16 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Instant taps: no waiting to see whether a tap becomes a double-tap zoom (pinch zoom still works). */
+  html,
+  a,
+  button,
+  [role='button'],
+  [role='tab'],
+  label {
+    touch-action: manipulation;
+  }
+
   html {
     color-scheme: dark;
     -webkit-text-size-adjust: 100%;

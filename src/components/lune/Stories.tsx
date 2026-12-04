@@ -9,6 +9,7 @@ import { api, uploadImage } from '@/lib/api';
 import { PICTURE_TYPES, prepareImage, sized } from '@/lib/images';
 import { displayNameOf } from '@/lib/names';
 import { cn } from '@/lib/utils';
+import { gesture } from '@/lib/gestures';
 import { useWallet } from '@/context/WalletContext';
 import ReportDialog from '@/components/lune/ReportDialog';
 import type { ReportTarget } from '@/context/SocialContext';
@@ -59,6 +60,7 @@ const StoryViewer = ({ groups, start, myId, onClose, onSeen, onDeleted }: {
   const story = group?.stories[storyIndex];
   const mine = group?.user.id === myId;
   const holding = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const swipeStart = useRef<number | null>(null);
   const held = useRef(false);
 
   const next = useCallback(() => {
@@ -165,10 +167,18 @@ const StoryViewer = ({ groups, start, myId, onClose, onSeen, onDeleted }: {
           </div>
         )}
 
-        {/* Tap zones: back on the left third, next on the rest; holding anywhere pauses. */}
-        <div className="absolute inset-0 z-10 flex select-none [-webkit-touch-callout:none]"
-          onPointerDown={() => { held.current = false; holding.current = setTimeout(() => { held.current = true; setPaused(true); }, 220); }}
-          onPointerUp={() => { if (holding.current) clearTimeout(holding.current); setPaused(false); }}
+        {/* Tap zones: back on the left third, next on the rest; holding anywhere pauses; swiping down closes.
+            The hold and the swipe follow the gesture sensitivity setting. */}
+        <div className="absolute inset-0 z-10 flex select-none [-webkit-touch-callout:none]" style={{ touchAction: 'none' }}
+          onPointerDown={event => { held.current = false; swipeStart.current = event.clientY; holding.current = setTimeout(() => { held.current = true; setPaused(true); }, gesture(220)); }}
+          onPointerMove={event => { if (swipeStart.current !== null && Math.abs(event.clientY - swipeStart.current) > 10 && holding.current) { clearTimeout(holding.current); holding.current = null; } }}
+          onPointerUp={event => {
+            if (holding.current) clearTimeout(holding.current);
+            setPaused(false);
+            const from = swipeStart.current;
+            swipeStart.current = null;
+            if (from !== null && event.clientY - from > gesture(90)) { held.current = true; onClose(); }
+          }}
           onPointerLeave={() => { if (holding.current) clearTimeout(holding.current); setPaused(false); }}
           onContextMenu={event => event.preventDefault()}>
           <button type="button" aria-label="Previous story" className="h-full w-1/3" onClick={() => { if (!held.current) back(); }} />
@@ -338,7 +348,7 @@ const StoriesBar = () => {
 
   return (
     <div className="border-b border-white/[0.06] px-3 py-3 md:px-5">
-      <ul aria-label="Stories" className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
+      <ul aria-label="Stories" data-no-tab-swipe className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
         <li className="shrink-0">
           <div className="relative flex w-[4.6rem] flex-col items-center gap-1">
             <button type="button" onClick={() => (mineIndex >= 0 ? setOpen(mineIndex) : setComposing(true))} aria-label={mineIndex >= 0 ? 'Watch your story' : 'Add a story'} className="rounded-full">

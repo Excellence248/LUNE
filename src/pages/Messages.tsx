@@ -31,7 +31,7 @@ import { ApiError, api, uploadChatImage, uploadVoice } from '@/lib/api';
 import { DEFAULT_CHAT_PRESET, DOODLES_URL, backgroundCss, useAppearance, useIsPortrait } from '@/lib/appearance';
 import { displayNameOf } from '@/lib/names';
 import { cn } from '@/lib/utils';
-import { gesture } from '@/lib/gestures';
+import { gesture, useSwipeTabs } from '@/lib/gestures';
 
 interface Conversation {
   user_id: string;
@@ -166,6 +166,14 @@ const ConversationList = ({ conversations, groups, groupsAvailable, loading, err
   const term = query.trim().replace(/^@/, '');
   const unreadCount = conversations.filter(conversation => conversation.unread > 0 && !conversation.archived).length + groups.filter(group => group.unread > 0).length;
   const archivedCount = conversations.filter(conversation => conversation.archived).length;
+  // Swipe sideways across the list to move between All, Unread, Starred (and Archived when there are any).
+  const listRef = useRef<HTMLDivElement>(null);
+  const filters = ['all', 'unread', 'starred', ...(archivedCount || filter === 'archived' ? ['archived'] as const : [])] as const;
+  const moveFilter = (by: number) => {
+    const next = filters[filters.indexOf(filter) + by];
+    if (next) setFilter(next);
+  };
+  useSwipeTabs(listRef, () => moveFilter(1), () => moveFilter(-1), !term);
   // Archived chats leave the main list (and Unread) until you unarchive them, like WhatsApp.
   const shown = filter === 'archived' ? conversations.filter(conversation => conversation.archived)
     : conversations.filter(conversation => !conversation.archived && (filter !== 'unread' || conversation.unread > 0));
@@ -205,7 +213,7 @@ const ConversationList = ({ conversations, groups, groupsAvailable, loading, err
   }, [term, searchUsers, myId]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={listRef} className="flex min-h-0 flex-1 flex-col">
       <div className="px-4 pb-2 pt-4">
         <div className="mb-3 flex items-center justify-between">
           <h1 className="font-display text-2xl font-bold tracking-tight">Messages</h1>
