@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, type ComponentType } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import RouteEffects from "@/components/RouteEffects";
 import { Loader2 } from "lucide-react";
 import { AppWrapper } from "./components/lune/AppWrapper";
 import RequireAccount from "./components/auth/RequireAccount";
@@ -96,6 +97,7 @@ const Prefetch = () => {
 const App = () => (
   <AppWrapper>
     <BrowserRouter>
+      <RouteEffects />
       <AgeGate>
       <Prefetch />
       <Suspense fallback={<PageLoading />}>

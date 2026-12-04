@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import type { PostReaction } from '@/components/lune/Reactions';
+import { tap } from '@/lib/haptics';
 import { useMutedWords } from '@/lib/mutedWords';
 import { api, orNull, uploadImage } from '@/lib/api';
 import { getMediaConfig } from '@/lib/mediaConfig';
@@ -363,6 +364,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
         ...post,
         [table]: [...(post[table] || []).filter(row => row.user_id !== author), ...(active ? [{ user_id: author }] : [])],
       } : post));
+      if (active) tap();
       await fetchPosts();
       return active;
     } finally { busyRelations.current.delete(key); }
@@ -411,6 +413,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
     busyRelations.current.add(key);
     try {
       await api(`/api/follows/${targetUserId}`, { method: 'POST', body: { active: true } });
+      tap();
       if (currentUserId.current !== author) return;
       followingRequest.current += 1;
       setFollowingLoading(false);
@@ -496,6 +499,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
       toggleBookmark: async postId => {
         requireAccount();
         const { active } = await api<{ active: boolean }>(`/api/posts/${postId}/bookmark`, { method: 'POST', body: {} });
+        if (active) tap();
         setBookmarkIds(previous => (active ? [...previous.filter(id => id !== postId), postId] : previous.filter(id => id !== postId)));
         return active;
       },
