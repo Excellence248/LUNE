@@ -838,3 +838,40 @@ html.light[data-custom-bg] .lune-space { opacity: 1; }
   background: theme('colors.lune.500'); color: #fff;
 }
 .skip-link:focus { transform: none; outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---------------------------------------------------------------------------
+ * Design polish: softer type, calmer light mode, and gentle depth.
+ * ------------------------------------------------------------------------- */
+h1, h2, h3, .font-display { text-wrap: balance; }
+.font-display { letter-spacing: -0.012em; }
+p { text-wrap: pretty; }
+:where(a, button, [role="tab"], [role="radio"], input, textarea, select) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Light mode: a cooler page tone so white surfaces stand out, and two-layer shadows that feel lifted, not flat. */
+html.light { --background: 258 38% 96%; }
+html.light body {
+  background:
+    radial-gradient(70rem 45rem at 85% -10%, hsl(271 91% 72% / 0.16), transparent 60%),
+    radial-gradient(55rem 40rem at -10% 110%, hsl(230 90% 72% / 0.12), transparent 60%),
+    hsl(var(--background));
+  background-attachment: fixed;
+}
+html.light .lune-card:not(.lune-dark .lune-card) {
+  background: rgba(255,255,255,0.92);
+  border-color: rgba(76,29,149,0.09);
+  box-shadow: 0 1px 2px rgba(46,16,90,0.05), 0 12px 32px -18px rgba(76,29,149,0.28);
+}
+html.light .glass-strong:not(.lune-dark .glass-strong) {
+  box-shadow: 0 2px 6px rgba(46,16,90,0.06), 0 28px 64px -24px rgba(76,29,149,0.38);
+}
+html.light article:not(.lune-dark article):hover { background-color: rgba(124,58,237,0.035); }
+html.light .lune-btn:not(.lune-dark .lune-btn) {
+  box-shadow: 0 0 0 1px hsl(271 91% 75% / 0.35) inset, 0 1px 2px rgba(46,16,90,0.2), 0 10px 24px -10px hsl(271 81% 50% / 0.65);
+}
+
+/* Dark mode: a faint top highlight on cards, so panels read as glass over the night sky. */
+html:not(.light) .lune-card { box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.05), 0 16px 40px -28px rgba(0,0,0,0.9); }
