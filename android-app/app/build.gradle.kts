@@ -15,8 +15,8 @@ android {
         applicationId = "app.vercel.lune_testapp.twa"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5000
-        versionName = "3.0.0"
+        versionCode = 5001
+        versionName = "3.0.1"
     }
 
     signingConfigs {

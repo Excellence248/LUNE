@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { getSolanaWallet, useInstalledWallets, walletAction, WALLETS, type WalletName } from '@/lib/solana-wallet';
 import { cn } from '@/lib/utils';
 import { showError, showSuccess } from '@/utils/toast';
+import { copyText } from '@/lib/clipboard';
 
 interface Person { username: string; display_name: string | null; avatar_url: string | null }
 interface Tip { reference: string; amount: number; signature: string; paid_at: string; post_id: string | null; direction: 'sent' | 'received'; other: Person }
@@ -77,7 +78,8 @@ const Wallet = () => {
   };
 
   const copy = async (address: string) => {
-    try { await navigator.clipboard.writeText(address); showSuccess('Address copied'); } catch { showError('Could not copy the address.'); }
+    if (await copyText(address)) showSuccess('Address copied');
+    else showError('Could not copy the address.');
   };
 
   if (!user) {

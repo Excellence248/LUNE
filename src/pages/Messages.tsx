@@ -9,6 +9,7 @@ import ConfirmDialog, { type Confirm } from '@/components/lune/ConfirmDialog';
 import { Lightbox } from '@/components/lune/ImageGrid';
 import { prepareImage, PICTURE_TYPES } from '@/lib/images';
 import { showError, showSuccess } from '@/utils/toast';
+import { copyText } from '@/lib/clipboard';
 import { differenceInDays, format, isSameDay, isToday, isYesterday } from 'date-fns';
 import Layout from '@/components/lune/Layout';
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
@@ -511,7 +512,8 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
   };
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(message.content); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* clipboard unavailable */ }
+    if (await copyText(message.content)) { setCopied(true); setTimeout(() => setCopied(false), 1400); }
+    else showError('The message could not be copied.');
   };
 
   const actions = hasMenu && (

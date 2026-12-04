@@ -3,6 +3,8 @@ package app.lune.shell
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,13 +15,34 @@ import android.provider.Settings
 import android.webkit.JavascriptInterface
 
 /**
- * `window.LuneAndroid` for the site (see src/lib/androidApp.ts): the phone's notification switch and its
- * battery setting. It only answers while the app is showing the Lune site, never another page.
+ * `window.LuneAndroid` for the site (see src/lib/androidApp.ts): the phone's notification switch, its
+ * battery setting, and the clipboard and share sheet, which the app's browser view doesn't offer the
+ * site itself. It only answers while the app is showing the Lune site, never another page.
  */
 class Bridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun version(): String = BuildConfig.VERSION_NAME
+
+    /** Copies text for the site (src/lib/clipboard.ts); the browser view refuses navigator.clipboard. */
+    @JavascriptInterface
+    fun copyText(text: String) {
+        if (!activity.onLune) return
+        activity.runOnUiThread {
+            activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Lune", text))
+        }
+    }
+
+    /** Opens Android's share sheet with the text and link; the browser view has no navigator.share. */
+    @JavascriptInterface
+    fun share(text: String, url: String) {
+        if (!activity.onLune) return
+        activity.runOnUiThread {
+            val message = listOf(text.trim(), url.trim()).filter { it.isNotEmpty() }.joinToString("\n")
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
+            try { activity.startActivity(Intent.createChooser(send, "Share")) } catch (_: ActivityNotFoundException) {}
+        }
+    }
 
     @JavascriptInterface
     fun notificationsEnabled(): Boolean {

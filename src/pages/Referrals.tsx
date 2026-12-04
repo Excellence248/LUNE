@@ -10,6 +10,7 @@ import { useWallet } from '@/context/WalletContext';
 import { api } from '@/lib/api';
 import { displayNameOf } from '@/lib/names';
 import { showError } from '@/utils/toast';
+import { copyText, shareLink } from '@/lib/clipboard';
 
 interface Invited { id: string; username: string; display_name: string; avatar_url: string; joined_at: string; active: boolean }
 
@@ -30,12 +31,11 @@ const Referrals = () => {
   const message = 'Join me on Lune, the social space for the LUNE community 🌙';
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1600); }
-    catch { showError('Copy didn’t work here. Press and hold the link to copy it.'); }
+    if (await copyText(link)) { setCopied(true); setTimeout(() => setCopied(false), 1600); }
+    else showError('Copy didn’t work here. Press and hold the link to copy it.');
   };
   const share = async () => {
-    if (navigator.share) { try { await navigator.share({ title: 'Lune', text: message, url: link }); } catch { /* cancelled */ } }
-    else await copy();
+    if (!(await shareLink(message, link))) await copy();
   };
 
   if (!user) {

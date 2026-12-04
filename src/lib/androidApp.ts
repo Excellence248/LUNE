@@ -13,6 +13,9 @@ interface LuneAndroidBridge {
   batteryRestricted(): boolean;
   openBatterySettings(): void;
   version(): string;
+  /** Since app 3.0.1: the phone's clipboard and share sheet (the app's browser view has neither). */
+  copyText?(text: string): void;
+  share?(text: string, url: string): void;
 }
 
 export const androidApp = (): LuneAndroidBridge | null =>
