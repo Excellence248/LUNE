@@ -11,6 +11,15 @@ export const groupsReady = async () => {
   return cached.ready;
 };
 
+/** True once migration 20261209_group_reactions.sql is applied. */
+let reactionsCached: { at: number; ready: boolean } | null = null;
+export const groupReactionsReady = async () => {
+  if (reactionsCached && Date.now() - reactionsCached.at < (reactionsCached.ready ? 3600_000 : 60_000)) return reactionsCached.ready;
+  const [row] = await sql`select to_regclass('public.group_message_reactions') is not null as ready`;
+  reactionsCached = { at: Date.now(), ready: !!row?.ready };
+  return reactionsCached.ready;
+};
+
 export const requireGroups = async () => {
   if (!(await groupsReady())) throw new HTTPError('Group chats aren’t available yet. Please try again soon.', { status: 503 });
 };

@@ -1251,9 +1251,11 @@ const Thread = ({ peer, myId, unreadElsewhere, onActivity }: { peer: PublicProfi
 interface GroupData {
   group: { id: string; name: string; my_role: 'admin' | 'member' };
   members: GroupMember[]; messages: ThreadMessage[]; unreadIds: string[];
+  /** True once the server can store reactions in groups. */
+  reactions?: boolean;
 }
-// A group has text, pictures, replies and deleting your own messages; reactions, voice notes and the rest of the
-// one-to-one extras are not part of groups yet.
+// A group has text, pictures, replies, reactions (once the server offers them) and deleting your own messages;
+// voice notes and the rest of the one-to-one extras are not part of groups yet.
 const GROUP_FEATURES: Features = { voice: false, replies: true, images: true, deletes: true, reactions: false, edits: false };
 const nothing = () => undefined;
 const groupRun = (a?: ThreadMessage, b?: ThreadMessage) => !!a && !!b && a.kind !== 'system' && b.kind !== 'system' && sameRun(a, b);
@@ -1394,6 +1396,22 @@ const GroupThread = ({ groupId, myId, unreadElsewhere, onActivity }: { groupId: 
     });
   }, []);
 
+  const react = useCallback(async (message: ThreadMessage, emoji: string) => {
+    const mineBefore = message.reactions?.find(reaction => reaction.user_id === myId)?.emoji;
+    const removing = mineBefore === emoji;
+    patchMessage(message.id, current => ({
+      ...current,
+      reactions: [...(current.reactions ?? []).filter(reaction => reaction.user_id !== myId), ...(removing ? [] : [{ emoji, user_id: myId }])],
+    }));
+    try {
+      const result = await api<{ reactions: { emoji: string; user_id: string }[] }>(`/api/group-message/${message.id}/react`, { method: 'POST', body: { emoji } });
+      patchMessage(message.id, current => ({ ...current, reactions: result.reactions }));
+    } catch (cause) {
+      patchMessage(message.id, current => ({ ...current, reactions: message.reactions ?? [] }));
+      showError(cause instanceof Error ? cause.message : 'Your reaction could not be saved. Please try again.');
+    }
+  }, [myId, patchMessage]);
+
   const askDelete = useCallback((message: ThreadMessage) => setConfirm({
     title: 'Delete this message?',
     description: 'It is deleted for everyone in this group. This can’t be undone.',
@@ -1468,8 +1486,8 @@ const GroupThread = ({ groupId, myId, unreadElsewhere, onActivity }: { groupId: 
                   ) : (
                     <MessageRow message={message} mine={message.sender_id === myId}
                       startsRun={!groupRun(messages[index - 1], message)} endsRun={!groupRun(message, messages[index + 1])}
-                      canReply canReact={false} canDelete myId={myId} peerName={name} flash={flashId === message.id}
-                      onReply={startReply} onJump={jumpTo} onReact={nothing} onDelete={askDelete} onOpenImage={openImage}
+                      canReply canReact={!!data?.reactions} canDelete myId={myId} peerName={name} flash={flashId === message.id}
+                      onReply={startReply} onJump={jumpTo} onReact={react} onDelete={askDelete} onOpenImage={openImage}
                       starred={false} canExtras={false} onStar={nothing} onForward={nothing} onEdit={nothing} group={group} onReport={reportMessage} />
                   )}
                 </Fragment>

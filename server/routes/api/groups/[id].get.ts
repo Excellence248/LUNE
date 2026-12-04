@@ -3,7 +3,7 @@ import { getQuery, getRouterParam } from 'nitro/h3';
 import { uuidParam } from '../../../utils/admin';
 import { requireViewer } from '../../../utils/auth';
 import { sql } from '../../../utils/db';
-import { GROUP_MESSAGE_COLUMNS, GROUP_MESSAGE_JOINS, membershipOf, requireGroups } from '../../../utils/groups';
+import { GROUP_MESSAGE_COLUMNS, GROUP_MESSAGE_JOINS, groupReactionsReady, membershipOf, requireGroups } from '../../../utils/groups';
 import { unlessUnchanged } from '../../../utils/lean';
 
 // A group: its name, its members, and the latest 100 messages (oldest first). Only members can read it.
@@ -31,9 +31,16 @@ export default defineHandler(async (event) => {
       select m.id from public.group_messages m join public.group_members gm on gm.group_id = m.group_id and gm.user_id = ${me}
       where m.group_id = ${id} and m.created_at > gm.last_read_at and m.sender_id <> ${me} and m.kind <> 'system' and m.deleted_at is null`,
   ]);
+  // Reactions (once their table exists): who reacted with what, per message.
+  const reactionsOn = await groupReactionsReady();
+  const reactions = reactionsOn && messages.length
+    ? await sql`select message_id, emoji, user_id from public.group_message_reactions where message_id = any(${messages.map(message => message.id as string)}::uuid[]) order by created_at`
+    : [];
+  const byMessage = new Map<string, { emoji: string; user_id: string }[]>();
+  for (const row of reactions) byMessage.set(row.message_id as string, [...(byMessage.get(row.message_id as string) ?? []), { emoji: row.emoji as string, user_id: row.user_id as string }]);
   if (!peek && unread.length) await sql`update public.group_members set last_read_at = now() where group_id = ${id} and user_id = ${me}`;
   return unlessUnchanged(event, {
     group: { id: group.id, name: group.name, my_role: group.role },
-    members, messages, unreadIds: unread.map(row => row.id as string),
+    members, messages: reactionsOn ? messages.map(message => ({ ...message, reactions: byMessage.get(message.id as string) ?? [] })) : messages, reactions: reactionsOn, unreadIds: unread.map(row => row.id as string),
   });
 });
