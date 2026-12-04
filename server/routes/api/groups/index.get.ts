@@ -27,6 +27,7 @@ export default defineHandler(async (event) => {
     select g.id, g.name, (select count(*)::int from public.group_members x where x.group_id = g.id) as member_count,
       lm.kind as last_kind, lm.sender_id as last_sender_id, lm.sender_name as last_sender_name, lm.created_at as last_at,
       case when lm.deleted_at is not null then 'This message was deleted'
+           when lm.kind = 'voice' then '🎤 Voice message'
            when lm.kind = 'image' then case when lm.content = '' then '📷 Photo' else '📷 ' || lm.content end
            else lm.content end as last_content,
       ${unreadSql} as unread

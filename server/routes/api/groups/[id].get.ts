@@ -3,7 +3,7 @@ import { getQuery, getRouterParam } from 'nitro/h3';
 import { uuidParam } from '../../../utils/admin';
 import { requireViewer } from '../../../utils/auth';
 import { sql } from '../../../utils/db';
-import { GROUP_MESSAGE_COLUMNS, GROUP_MESSAGE_JOINS, groupReactionsReady, membershipOf, requireGroups } from '../../../utils/groups';
+import { groupMessageSql, groupReactionsReady, membershipOf, requireGroups } from '../../../utils/groups';
 import { unlessUnchanged } from '../../../utils/lean';
 
 // A group: its name, its members, and the latest 100 messages (oldest first). Only members can read it.
@@ -17,6 +17,7 @@ export default defineHandler(async (event) => {
   const peek = getQuery(event).peek === '1';
   const me = profile.id;
   const group = await membershipOf(id, me);
+  const messageSql = await groupMessageSql();
 
   const [members, messages, unread] = await Promise.all([
     sql`
@@ -24,7 +25,7 @@ export default defineHandler(async (event) => {
       from public.group_members gm join public.profiles p on p.id = gm.user_id
       where gm.group_id = ${id} order by (gm.role = 'admin') desc, gm.joined_at, p.username`,
     sql.query(
-      `select * from (select ${GROUP_MESSAGE_COLUMNS} from public.group_messages m ${GROUP_MESSAGE_JOINS}
+      `select * from (select ${messageSql.columns} from public.group_messages m ${messageSql.joins}
         where m.group_id = $1 and (m.kind = 'system' or m.sender_id = $2 or not public.is_blocked_between($2, m.sender_id))
         order by m.created_at desc, m.id desc limit 100) latest order by created_at, id`, [id, me]),
     sql`
@@ -41,6 +42,6 @@ export default defineHandler(async (event) => {
   if (!peek && unread.length) await sql`update public.group_members set last_read_at = now() where group_id = ${id} and user_id = ${me}`;
   return unlessUnchanged(event, {
     group: { id: group.id, name: group.name, my_role: group.role },
-    members, messages: reactionsOn ? messages.map(message => ({ ...message, reactions: byMessage.get(message.id as string) ?? [] })) : messages, reactions: reactionsOn, unreadIds: unread.map(row => row.id as string),
+    members, messages: reactionsOn ? messages.map(message => ({ ...message, reactions: byMessage.get(message.id as string) ?? [] })) : messages, reactions: reactionsOn, voice: messageSql.voice, unreadIds: unread.map(row => row.id as string),
   });
 });

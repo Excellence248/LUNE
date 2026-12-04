@@ -50,8 +50,33 @@ export const GROUP_MESSAGE_JOINS = `
   join public.profiles sp on sp.id = m.sender_id
   left join public.group_messages rp on rp.id = m.reply_to_id`;
 
+/** True once migration 20261210_group_voice.sql is applied. */
+let voiceCached: { at: number; ready: boolean } | null = null;
+export const groupVoiceReady = async () => {
+  if (voiceCached && Date.now() - voiceCached.at < (voiceCached.ready ? 3600_000 : 60_000)) return voiceCached.ready;
+  const [row] = await sql`select to_regclass('public.group_voice_notes') is not null as ready`;
+  voiceCached = { at: Date.now(), ready: !!row?.ready };
+  return voiceCached.ready;
+};
+
+/** The message columns and joins, with the voice-note details once voice notes exist. */
+export const groupMessageSql = async () => {
+  const voice = await groupVoiceReady();
+  return {
+    voice,
+    columns: voice
+      ? `${GROUP_MESSAGE_COLUMNS},
+  case when m.deleted_at is null then m.voice_id end as voice_id, gv.duration_ms, gv.peaks,
+  coalesce(rp.kind = 'voice' and rp.deleted_at is null, false) as reply_voice`
+      : GROUP_MESSAGE_COLUMNS,
+    joins: voice ? `${GROUP_MESSAGE_JOINS}
+  left join public.group_voice_notes gv on gv.id = m.voice_id and m.deleted_at is null` : GROUP_MESSAGE_JOINS,
+  };
+};
+
 export const loadGroupMessage = async (id: string) => {
-  const rows = await sql.query(`select ${GROUP_MESSAGE_COLUMNS} from public.group_messages m ${GROUP_MESSAGE_JOINS} where m.id = $1`, [id]);
+  const { columns, joins } = await groupMessageSql();
+  const rows = await sql.query(`select ${columns} from public.group_messages m ${joins} where m.id = $1`, [id]);
   return rows[0];
 };
 

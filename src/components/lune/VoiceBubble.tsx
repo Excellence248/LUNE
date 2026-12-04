@@ -12,6 +12,8 @@ let nowPlaying: HTMLAudioElement | null = null;
 
 interface VoiceBubbleProps {
   voiceId: string;
+  /** Where the audio comes from (group voice notes live elsewhere). */
+  src?: string;
   durationMs: number;
   peaks: number[] | null;
   /** Your own message (purple bubble) or theirs (glass bubble); only changes the colours. */
@@ -19,7 +21,7 @@ interface VoiceBubbleProps {
 }
 
 /** A voice message: play/pause, a waveform you can tap to jump around in, the time, and 1x/1.5x/2x speed. */
-const VoiceBubble = ({ voiceId, durationMs, peaks, mine }: VoiceBubbleProps) => {
+const VoiceBubble = ({ voiceId, src, durationMs, peaks, mine }: VoiceBubbleProps) => {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -33,7 +35,7 @@ const VoiceBubble = ({ voiceId, durationMs, peaks, mine }: VoiceBubbleProps) => 
   // Created on first use so a long chat does not open dozens of audio connections at once.
   const element = () => {
     if (audio.current) return audio.current;
-    const created = new Audio(`/api/voice/${voiceId}`);
+    const created = new Audio(src ?? `/api/voice/${voiceId}`);
     created.preload = 'metadata';
     created.addEventListener('timeupdate', () => setPosition(created.currentTime));
     created.addEventListener('playing', () => { setPlaying(true); setLoading(false); });

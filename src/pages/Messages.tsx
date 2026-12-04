@@ -560,7 +560,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
             {quote}
             {voice ? (
               <>
-                <VoiceBubble voiceId={message.voice_id as string} durationMs={message.duration_ms ?? 1000} peaks={message.peaks ?? null} mine={mine} />
+                <VoiceBubble voiceId={message.voice_id as string} src={group ? `/api/group-voice/${message.voice_id}` : undefined} durationMs={message.duration_ms ?? 1000} peaks={message.peaks ?? null} mine={mine} />
                 <div className="mt-1 flex justify-end">{meta}</div>
               </>
             ) : picture ? (
@@ -725,7 +725,7 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
     setSending(true);
     setSendError('');
     try {
-      onSent(await uploadVoice<ThreadMessage>(peerId, recording.blob, recording.durationMs, recording.peaks, replyId));
+      onSent(await uploadVoice<ThreadMessage>(peerId, recording.blob, recording.durationMs, recording.peaks, replyId, group ? '/api/groups' : '/api/messages'));
       onCancelReply();
     } catch (cause) {
       setSendError(cause instanceof Error ? cause.message : 'Your voice message could not be sent. Please try again.');
@@ -1253,9 +1253,11 @@ interface GroupData {
   members: GroupMember[]; messages: ThreadMessage[]; unreadIds: string[];
   /** True once the server can store reactions in groups. */
   reactions?: boolean;
+  /** True once the server can store voice notes in groups. */
+  voice?: boolean;
 }
 // A group has text, pictures, replies, reactions (once the server offers them) and deleting your own messages;
-// voice notes and the rest of the one-to-one extras are not part of groups yet.
+// voice notes (once the server offers them); the rest of the one-to-one extras are not part of groups yet.
 const GROUP_FEATURES: Features = { voice: false, replies: true, images: true, deletes: true, reactions: false, edits: false };
 const nothing = () => undefined;
 const groupRun = (a?: ThreadMessage, b?: ThreadMessage) => !!a && !!b && a.kind !== 'system' && b.kind !== 'system' && sameRun(a, b);
@@ -1283,6 +1285,7 @@ const GroupThread = ({ groupId, myId, unreadElsewhere, onActivity }: { groupId: 
   const lastActivity = useRef(Date.now());
 
   const messages = useMemo(() => data?.messages ?? [], [data?.messages]);
+  const groupFeatures = useMemo<Features>(() => ({ ...GROUP_FEATURES, voice: !!data?.voice }), [data?.voice]);
   // Names for quotes: everyone in the group now, plus people who have since left.
   const group = useMemo(() => {
     const names: Record<string, string> = {};
@@ -1506,7 +1509,7 @@ const GroupThread = ({ groupId, myId, unreadElsewhere, onActivity }: { groupId: 
       </div>
 
       {data && (
-        <Composer peerId={groupId} group myId={myId} name={name} features={GROUP_FEATURES} replyTo={replyTo} onCancelReply={cancelReply} onSent={appendSent} editing={null} onCancelEdit={nothing} onEdited={nothing} />
+        <Composer peerId={groupId} group myId={myId} name={name} features={groupFeatures} replyTo={replyTo} onCancelReply={cancelReply} onSent={appendSent} editing={null} onCancelEdit={nothing} onEdited={nothing} />
       )}
       {confirm && <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />}
       {viewer && <Lightbox images={[viewer]} start={0} onClose={() => setViewer(null)} />}

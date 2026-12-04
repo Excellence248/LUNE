@@ -52,7 +52,7 @@ export default defineHandler(async (event) => {
     found = row as Found | undefined;
   } else {
     const [row] = await sql`
-      select m.sender_id as owner, m.content as snapshot, (m.image_id is not null) as picture
+      select m.sender_id as owner, case when m.kind = 'voice' then '🎤 Voice message (the audio isn’t kept in the report)' else m.content end as snapshot, (m.image_id is not null) as picture
       from public.group_messages m join public.group_members gm on gm.group_id = m.group_id and gm.user_id = ${me.id}
       where m.id = ${id} and m.kind <> 'system' and m.deleted_at is null`;
     found = row as Found | undefined;
