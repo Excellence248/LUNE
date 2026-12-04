@@ -33,7 +33,7 @@ export default defineHandler(async (event) => {
     const [found] = await sql`select 1 from public.group_messages where id = ${replyHeader} and group_id = ${id}`;
     if (!found) throw new HTTPError('The message you are replying to no longer exists.', { status: 404 });
   }
-  const hex = '\x' + Buffer.from(bytes).toString('hex');
+  const hex = '\\x' + Buffer.from(bytes).toString('hex');
   try {
     const [sent] = await sql`
       with note as (
