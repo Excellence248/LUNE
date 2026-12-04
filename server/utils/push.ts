@@ -1,5 +1,6 @@
 import { createCipheriv, createECDH, createPrivateKey, createSign, hkdfSync, randomBytes } from 'node:crypto';
 import { sql } from './db';
+import { fcmConfigured, sendToDevices } from './fcm';
 
 // Web Push (RFC 8030 + 8291 + VAPID 8292) with Node's own crypto, so it needs no extra package.
 // Needs VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (base64url); without them every call is a quiet no-op.
@@ -9,6 +10,8 @@ const b64 = (data: Buffer) => data.toString('base64url');
 
 export const pushPublicKey = () => process.env.VAPID_PUBLIC_KEY || '';
 export const pushConfigured = () => !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+/** Web push (browsers) or Firebase (the phone app): either is enough to send notifications. */
+const anyPush = () => pushConfigured() || fcmConfigured();
 
 // Only the browsers' own push services. Anything else could be used to make this server send requests to
 // an address of someone's choosing.
@@ -80,29 +83,26 @@ export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
 /** Sends a notification to every device a member has enabled. Never throws; dead devices are forgotten. */
 export const pushTo = async (userId: string, { chatFrom, ...message }: PushMessage) => {
-  if (!pushConfigured()) return;
+  if (!anyPush()) return;
   try {
     if (chatFrom) {
       // Before the social extras migration there is no chat_settings table: nothing is muted.
       const muted = await sql`select 1 from public.chat_settings where user_id = ${userId} and peer_id = ${chatFrom} and muted_until > now()`.catch(() => []);
       if (muted.length) return;
     }
-    const everyDevice = () => sql`select id, endpoint, p256dh, auth from public.push_subscriptions where user_id = ${userId}`;
-    let subs;
     if (message.category && (PUSH_CATEGORIES as readonly string[]).includes(message.category)) {
       // The column name comes from the fixed list above, never from a request. A member who never opened the
       // switches has no row, which means everything is on. Before the preferences migration, send as before.
-      try {
-        const [prefs] = await sql.query(`select ${message.category} as on from public.notification_prefs where user_id = $1`, [userId]);
-        if (prefs && prefs.on === false) return;
-        subs = await everyDevice();
-      } catch {
-        subs = await everyDevice();
-      }
-    } else subs = await everyDevice();
+      const [prefs] = await sql.query(`select ${message.category} as on from public.notification_prefs where user_id = $1`, [userId]).catch(() => []);
+      if (prefs && prefs.on === false) return;
+    }
+    // The phone app (Firebase) and browsers (web push) both get it.
+    const phones = sendToDevices(userId, message);
+    if (!pushConfigured()) { await phones; return; }
+    let subs = await sql`select id, endpoint, p256dh, auth from public.push_subscriptions where user_id = ${userId}`;
     // Saved before the allow-list existed? Never send there.
     subs = subs.filter(sub => isPushEndpoint(sub.endpoint as string));
-    if (!subs.length) return;
+    if (!subs.length) { await phones; return; }
     const payload = Buffer.from(JSON.stringify({ ...message, body: message.body.slice(0, 140) }));
     const gone: string[] = [];
     await Promise.allSettled(subs.map(async (sub) => {
@@ -115,6 +115,7 @@ export const pushTo = async (userId: string, { chatFrom, ...message }: PushMessa
       if (res.status === 404 || res.status === 410) gone.push(sub.id as string);
     }));
     if (gone.length) await sql`delete from public.push_subscriptions where id = any(${gone}::uuid[])`;
+    await phones;
   } catch {
     // A failed push must never fail the action that caused it.
   }
@@ -128,7 +129,7 @@ export const nameOf = async (profileId: string) => {
 
 /** Tells a post's author that someone liked, reposted or replied to it (never for their own activity). */
 export const notifyPostOwner = async (actorId: string, postId: string, kind: 'like' | 'repost' | 'reply', text = '') => {
-  if (!pushConfigured()) return;
+  if (!anyPush()) return;
   try {
     const [post] = await sql`select user_id, left(content, 80) as snippet from public.posts where id = ${postId}`;
     if (!post || post.user_id === actorId) return;
@@ -142,7 +143,7 @@ export const notifyPostOwner = async (actorId: string, postId: string, kind: 'li
 
 /** Tells members named with @username in a post or reply, unless they have blocked or been blocked by the author. */
 export const notifyMentions = async (actorId: string, text: string, url: string) => {
-  if (!pushConfigured()) return;
+  if (!anyPush()) return;
   try {
     const names = [...new Set([...text.matchAll(/(?:^|[^A-Za-z0-9_])@([A-Za-z0-9_]{3,64})/g)].map(match => match[1].toLowerCase()))].slice(0, 5);
     if (!names.length) return;
