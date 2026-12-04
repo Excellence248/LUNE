@@ -326,7 +326,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
   if (deleted) return null;
 
   return (
-    <article ref={card} className="lune-spot lune-spot--soft px-4 md:px-6 py-4 hover:bg-white/[0.015] transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_420px]">
+    <article ref={card} className="lune-spot lune-spot--soft px-4 md:px-6 py-4 hover:bg-white/[0.02] hover:shadow-[inset_3px_0_0_0_hsl(271_91%_65%/0.55)] transition-[background-color,box-shadow] [content-visibility:auto] [contain-intrinsic-size:auto_420px]">
       {openPicture && <Lightbox images={[openPicture]} start={0} onClose={() => setOpenPicture(null)} />}
       {pinned && post.pinned !== undefined && (
         <p className="mb-2 ml-7 flex items-center gap-2 text-xs font-medium text-white/40"><Pin size={13} className="text-lune-300" />Pinned</p>
@@ -343,7 +343,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
 
       <div className="flex gap-3.5">
         <button onClick={() => navigateToProfile(displayUsername)} className="shrink-0 h-fit" aria-label={`View ${displayUsername || 'user'}'s profile`}>
-          <Avatar className="w-11 h-11 ring-1 ring-white/10 hover:ring-lune-400/50 transition-all">
+          <Avatar className="w-12 h-12 ring-2 ring-lune-400/15 hover:ring-lune-400/60 transition-all">
             <AvatarImage src={isRepost ? undefined : post.profiles?.avatar_url} />
             <AvatarFallback className="bg-gradient-to-br from-lune-600/70 to-lune-900 text-lune-100 text-sm font-semibold">
               {displayName[0]?.toUpperCase() || 'U'}
@@ -412,7 +412,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
           </div>
 
           {post.locked ? <LockedPost username={displayUsername} name={displayUsername ? `@${displayUsername}` : 'this member'} /> : (
-            <p className="selectable mt-1 text-[15px] text-white/85 leading-relaxed whitespace-pre-wrap break-words">
+            <p className="selectable mt-1.5 text-[16px] text-white/90 leading-[1.6] whitespace-pre-wrap break-words">
               {editing ? null : renderContent(edited?.content ?? body, goTo)}
             </p>
           )}
@@ -448,7 +448,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
           )}
 
           {!post.locked && (
-          <div className="mt-2 -ml-2 flex items-center justify-between max-w-sm">
+          <div className="mt-2.5 -ml-2 flex items-center justify-between max-w-md">
             <ActionButton
               icon={MessageCircle}
               tone="lune"

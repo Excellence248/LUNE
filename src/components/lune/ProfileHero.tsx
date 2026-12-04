@@ -37,7 +37,7 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
   const cover = coverUrl && !coverFailed ? coverUrl : '';
   return (
   <section>
-    <div className="relative h-40 md:h-56 overflow-hidden border-b border-white/[0.06]">
+    <div className="relative h-44 md:h-64 overflow-hidden border-b border-white/[0.06]">
       {cover ? (
         <img src={cover} alt="" onError={() => setCoverFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
@@ -64,7 +64,7 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
 
       <div className="mt-4 space-y-3">
         <div>
-          <h1 className="break-words text-2xl md:text-3xl font-bold">{name} <VerifiedBadge username={handle} /></h1>
+          <h1 className="break-words font-display text-2xl md:text-[2rem] font-bold leading-tight">{name} <VerifiedBadge username={handle} /></h1>
           {handle && <p className="break-all text-white/40 text-sm">@{handle}</p>}
           {subtitle && <p className="break-all text-white/40 text-sm font-mono">{subtitle}</p>}
         </div>
@@ -75,24 +75,24 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
           </p>
         )}
         {stats && (
-          <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm" aria-label="Profile stats">
+          <dl className="grid max-w-xl grid-cols-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] text-sm sm:grid-cols-5" aria-label="Profile stats">
             {STATS.map(stat => {
               const body = (
                 <>
-                  <dt className="order-2 text-white/45">{stat.label}</dt>
-                  <dd className="font-semibold tabular-nums text-white">{formatCount(stats[stat.key])}</dd>
+                  <dt className="order-2 text-xs text-white/50">{stat.label}</dt>
+                  <dd className="font-display text-lg font-semibold tabular-nums text-white">{formatCount(stats[stat.key])}</dd>
                 </>
               );
               if (onOpenFollows && (stat.key === 'followers' || stat.key === 'following')) {
                 const kind = stat.key;
                 return (
                   <button key={stat.key} type="button" onClick={() => onOpenFollows(kind)} aria-label={`See ${stat.label.toLowerCase()}`}
-                    className="flex items-baseline gap-1.5 rounded-md py-1 hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lune-400">
+                    className="flex flex-col items-center px-2 py-3 hover:bg-lune-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lune-400">
                     {body}
                   </button>
                 );
               }
-              return <div key={stat.key} className="flex items-baseline gap-1.5" title={stat.title}>{body}</div>;
+              return <div key={stat.key} className="flex flex-col items-center px-2 py-3" title={stat.title}>{body}</div>;
             })}
           </dl>
         )}
