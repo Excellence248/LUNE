@@ -8,6 +8,8 @@ import { EmptyState } from '@/components/lune/Brand';
 import FeedCard from '@/components/lune/FeedCard';
 import { useSocial, type Post, type Reply } from '@/context/SocialContext';
 import { api } from '@/lib/api';
+import { useMutedWords } from '@/lib/mutedWords';
+import { useWallet } from '@/context/WalletContext';
 
 export type ActivityKind = 'posts' | 'replies' | 'media' | 'reposts';
 
@@ -42,6 +44,8 @@ const ReplyRow = ({ item }: { item: ReplyItem }) => (
 
 const ProfileActivity = ({ user, kind, personal = true }: ProfileActivityProps) => {
   const { posts: feedPosts } = useSocial();
+  const { user: viewer } = useWallet();
+  const muted = useMutedWords(viewer?.id);
   const [posts, setPosts] = useState<Post[]>([]);
   const [replies, setReplies] = useState<ReplyItem[]>([]);
   const [limit, setLimit] = useState(30);
@@ -78,15 +82,18 @@ const ProfileActivity = ({ user, kind, personal = true }: ProfileActivityProps) 
     return () => { active = false; };
   }, [user.username, kind, limit, retry, feedPosts]);
 
-  const count = kind === 'replies' ? replies.length : posts.length;
+  // Posts and replies with a word you muted stay hidden here too (your own never are).
+  const shownReplies = replies.filter(item => !muted.hides(item.reply));
+  const shownPosts = posts.filter(post => !muted.hides(post));
+  const count = kind === 'replies' ? shownReplies.length : shownPosts.length;
   const [title, text] = personal ? EMPTY[kind].mine : EMPTY[kind].theirs(user.username);
 
   return (
     <div>
       <div className="divide-y divide-white/[0.06]">
         {kind === 'replies'
-          ? replies.map(item => <ReplyRow key={item.reply.id} item={item} />)
-          : posts.map(post => (
+          ? shownReplies.map(item => <ReplyRow key={item.reply.id} item={item} />)
+          : shownPosts.map(post => (
             <FeedCard key={post.id} post={{
               ...post,
               profiles: personal && post.user_id === user.id ? { username: user.username, avatar_url: user.avatar, wallet_address: user.walletAddress } : post.profiles,

@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import TipModal from './TipModal';
 import { useSocial, type Post, type Reply, type ReportTarget } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
+import { useMutedWords } from '@/lib/mutedWords';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { Link, useNavigate } from 'react-router-dom';
 import { showError, showSuccess } from '@/utils/toast';
@@ -120,6 +121,7 @@ const ActionButton = ({
 const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardProps) => {
   const navigate = useNavigate();
   const { user: currentUser } = useWallet();
+  const muted = useMutedWords(currentUser?.id);
   const { reactToPost, toggleRepost, addComment, followUser, unfollowUser, isFollowing, followingLoading, followingError, deletePost, deleteReply, isBlocked, blockUser, isBookmarked, toggleBookmark } = useSocial();
   const [quoting, setQuoting] = useState(false);
   // Lists send only the newest reply; the full list loads the first time the replies are opened.
@@ -165,7 +167,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
     likes: likeOverride ? [...(sourcePost.likes || []).filter(row => row.user_id !== likeOverride.userId), ...(likeOverride.kind ? [{ user_id: likeOverride.userId, kind: likeOverride.kind }] : [])] : sourcePost.likes,
     reposts: repostOverride ? [...(sourcePost.reposts || []).filter(row => row.user_id !== repostOverride.userId), ...(repostOverride.active ? [{ user_id: repostOverride.userId }] : [])] : sourcePost.reposts,
     replies: [...(fullReplies ?? sourcePost.replies ?? []), ...savedReplies.filter(reply => !(fullReplies ?? sourcePost.replies)?.some(row => row.id === reply.id))]
-      .filter(reply => !isBlocked(reply.user_id)),
+      .filter(reply => !isBlocked(reply.user_id) && !muted.hides(reply)),
   };
   const myLike = currentUser ? post.likes?.find(l => l.user_id === currentUser.id) : undefined;
   const myReaction: PostReaction | null = myLike ? myLike.kind ?? 'like' : null;
