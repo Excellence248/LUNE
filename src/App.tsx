@@ -64,6 +64,7 @@ const Governance = page(() => import("./pages/Governance"));
 const Messages = page(loadMessages);
 const Leaderboard = page(() => import("./pages/Leaderboard"));
 const Rewards = page(() => import("./pages/Rewards"));
+const Insights = page(() => import("./pages/Insights"));
 const Bridge = page(() => import("./pages/Bridge"));
 const Referrals = page(() => import("./pages/Referrals"));
 const Explorer = page(() => import("./pages/Explorer"));
@@ -136,6 +137,7 @@ const App = () => (
         <Route path="/messages/g/:groupId" element={<Messages />} />
         <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/rewards" element={<Rewards />} />
+        <Route path="/insights" element={<Insights />} />
         <Route path="/bridge" element={<Bridge />} />
         <Route path="/referrals" element={<Referrals />} />
         <Route path="/analytics" element={<Analytics />} />
