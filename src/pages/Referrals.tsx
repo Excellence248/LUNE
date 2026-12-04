@@ -27,7 +27,7 @@ const Referrals = () => {
   }, [user?.id]);
 
   const link = user ? `${window.location.origin}/signup?ref=${encodeURIComponent(user.username)}` : '';
-  const message = 'Join me on Lune, the social space for the Solana community 🌙';
+  const message = 'Join me on Lune, the social space for the LUNE community 🌙';
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1600); }
