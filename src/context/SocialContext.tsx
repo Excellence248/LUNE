@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import type { PostReaction } from '@/components/lune/Reactions';
+import { useMutedWords } from '@/lib/mutedWords';
 import { api, orNull, uploadImage } from '@/lib/api';
 import { getMediaConfig } from '@/lib/mediaConfig';
 import { MAX_PICTURES, prepareImage, uploadPictures } from '@/lib/images';
@@ -181,6 +182,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
   const [posts, setPosts] = useState<Post[]>([]);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
+  const mutedWords = useMutedWords(userId);
   const [bookmarkIds, setBookmarkIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState<string | null>(null);
@@ -478,7 +480,8 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
   return (
     <SocialContext.Provider value={{
       // Posts from members you blocked are hidden everywhere the feed is shown.
-      posts: blockedIds.length ? posts.filter(post => !blockedIds.includes(post.user_id)) : posts, notifications, unreadCount,
+      // Posts with a word you muted are hidden too (never your own).
+      posts: blockedIds.length || mutedWords.words.length ? posts.filter(post => !blockedIds.includes(post.user_id) && !mutedWords.hides(post)) : posts, notifications, unreadCount,
       loading, feedError, liveStatus, hasMore, loadingMore, loadMore,
       notificationsLoading, notificationsError, notificationsReady,
       notificationsHasMore, notificationsLoadingMore, markingNotificationsRead,

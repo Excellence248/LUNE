@@ -11,6 +11,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CommunityAvatar } from '@/pages/Communities';
 import { useSocial, type Post, type PublicProfile } from '@/context/SocialContext';
 import { api } from '@/lib/api';
+import { useMutedWords } from '@/lib/mutedWords';
+import { useWallet } from '@/context/WalletContext';
 import { displayNameOf } from '@/lib/names';
 import type { CommunitySummary } from '@/lib/communities';
 import { cn } from '@/lib/utils';
@@ -23,6 +25,8 @@ const Search = () => {
   const [params, setParams] = useSearchParams();
   const q = (params.get('q') ?? '').trim();
   const [input, setInput] = useState(q);
+  const { user: me } = useWallet();
+  const muted = useMutedWords(me?.id);
   const [tab, setTab] = useState<Tab>('all');
   const [people, setPeople] = useState<PublicProfile[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -68,7 +72,7 @@ const Search = () => {
     finally { setLoadingMore(false); }
   };
 
-  const visiblePosts = posts.filter(post => !isBlocked(post.user_id));
+  const visiblePosts = posts.filter(post => !isBlocked(post.user_id) && !muted.hides(post));
   const empty = !loading && !error && q.replace(/^[#@]/, '').length >= 2 && !people.length && !visiblePosts.length && !communities.length;
   const show = (value: Tab) => tab === 'all' || tab === value;
   const counts: Record<Tab, number> = { all: 0, people: people.length, posts: visiblePosts.length, communities: communities.length };

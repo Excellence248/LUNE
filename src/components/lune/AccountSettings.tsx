@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, KeyRound, Loader2, LogOut, MailCheck, ShieldOff, Wallet } from 'lucide-react';
+import { Download, KeyRound, Loader2, LogOut, MailCheck, ShieldOff, VolumeX, Wallet, X } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import { useSocial } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
 import { api } from '@/lib/api';
 import { authErrorMessage } from '@/lib/auth-errors';
+import { addMutedWord, removeMutedWord, useMutedWords } from '@/lib/mutedWords';
 import { displayNameOf } from '@/lib/names';
 import { showError, showSuccess } from '@/utils/toast';
 
@@ -105,6 +106,41 @@ export const AccountSection = () => {
 };
 
 interface BlockedPerson { id: string; username: string; display_name: string; avatar_url: string }
+
+/** Words you never want to see: posts that contain one are hidden from your feeds and search. */
+export const MutedWordsSection = () => {
+  const { user } = useWallet();
+  const { words } = useMutedWords(user?.id);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!user) return null;
+  const add = async (event: FormEvent) => {
+    event.preventDefault();
+    const word = input.trim();
+    if (word.length < 2 || busy) return;
+    setBusy(true);
+    try { await addMutedWord(word); setInput(''); showSuccess(`Muted “${word.toLowerCase()}”`); }
+    catch (cause) { showError(cause instanceof Error ? cause.message : 'Could not mute that word.'); }
+    finally { setBusy(false); }
+  };
+  const remove = async (word: string) => {
+    try { await removeMutedWord(word); } catch (cause) { showError(cause instanceof Error ? cause.message : 'Could not unmute that word.'); }
+  };
+  return (
+    <SettingsCard title="Muted words" description="Posts that contain a word or phrase you mute are hidden from your feeds and search. Case doesn’t matter, and your own posts are never hidden.">
+      <form onSubmit={add} className="flex gap-2">
+        <Input value={input} onChange={event => setInput(event.target.value)} maxLength={40} placeholder="A word, phrase or #hashtag" aria-label="Word to mute" />
+        <Button type="submit" disabled={busy || input.trim().length < 2} className="rounded-full">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Mute'}</Button>
+      </form>
+      {words.length === 0
+        ? <p className="mt-4 flex items-center gap-2 text-sm text-white/45"><VolumeX size={16} />You haven’t muted any words.</p>
+        : <ul className="mt-4 flex flex-wrap gap-2">{words.map(word => (
+            <li key={word} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-3 pr-1.5 text-sm text-white/80">{word}
+              <button type="button" onClick={() => void remove(word)} aria-label={`Unmute ${word}`} className="flex h-6 w-6 items-center justify-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"><X size={13} /></button>
+            </li>))}</ul>}
+    </SettingsCard>
+  );
+};
 
 /** The people you blocked, with a way to unblock them. */
 export const BlockedSection = () => {
