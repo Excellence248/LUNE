@@ -22,8 +22,9 @@ const Layout = ({ children, className, noPadding = false }: LayoutProps) => {
   const pageKey = pathname.startsWith('/messages') ? '/messages' : pathname;
   return (
     <div className="min-h-screen lune-backdrop text-white flex flex-col">
+      <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <Sidebar />
-      <main className="relative lg:pl-72 min-h-screen flex flex-col w-full pb-28 lg:pb-0">
+      <main id="main-content" tabIndex={-1} className="relative outline-none lg:pl-72 min-h-screen flex flex-col w-full pb-28 lg:pb-0">
         <TopBar />
         {/* Outside the page body, so a page that lays itself out in columns is never squeezed by it. */}
         <PushBanner />
