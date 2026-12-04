@@ -17,5 +17,10 @@ export LUNE_KEYSTORE_PASSWORD="$(field 'Key store password')"
 export LUNE_KEY_PASSWORD="$(field 'Key password')"
 export LUNE_KEY_ALIAS="$(field 'Key alias')"
 flutter build apk --release "$@"
-cp build/app/outputs/flutter-apk/app-release.apk "$HOME/Downloads/lune-apps/Lune-flutter.apk"
-echo "APK: $HOME/Downloads/lune-apps/Lune-flutter.apk ($(du -h build/app/outputs/flutter-apk/app-release.apk | cut -f1))"
+# app-release.apk (every phone type), or one per type with --split-per-abi (app-arm64-v8a-release.apk …).
+for apk in build/app/outputs/flutter-apk/app-*release.apk; do
+  name=$(basename "$apk" .apk | sed 's/^app-//; s/-\{0,1\}release$//')
+  out="$HOME/Downloads/lune-apps/Lune-flutter${name:+-$name}.apk"
+  cp "$apk" "$out"
+  echo "APK: $out ($(du -h "$apk" | cut -f1))"
+done

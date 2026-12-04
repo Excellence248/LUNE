@@ -12,10 +12,13 @@ val releaseKeystore: String? = System.getenv("LUNE_KEYSTORE")
 
 android {
     namespace = "app.vercel.lune_testapp.lune"
-    compileSdk = flutter.compileSdkVersion
+    // 37: permission_handler needs it (targetSdk stays on Flutter's default).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications uses newer Java APIs; desugaring makes them work on older Android.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -46,6 +49,14 @@ android {
         }
     }
 
+    // Compress the native libraries (WebRTC, Flutter) inside the APK: about half the download size, so it
+    // fits the website's 25 MB file limit. Android unpacks them once at install.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
@@ -61,4 +72,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
