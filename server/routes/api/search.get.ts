@@ -3,6 +3,7 @@ import { getQuery } from 'nitro/h3';
 import { getViewer } from '../../utils/auth';
 import { sql } from '../../utils/db';
 import { feedFeatures } from '../../utils/feed';
+import { lockedSql } from '../../utils/subscriptions';
 
 // ?q= searches post text (a leading # finds hashtags) and communities. People come from /api/profiles?q=.
 // ?sort=latest (default) or top (most liked and replied to), ?offset= for the next page.
@@ -26,6 +27,8 @@ export default defineHandler(async (event) => {
   const where = ['true'];
   const params: unknown[] = [];
   if (tag) { params.push(tag); where.push(`po.content ~* $${params.length}`); } else { params.push(like); where.push(`po.content ilike $${params.length}`); }
+  // A subscribers-only post is never found by its text (that would give its words away).
+  where.push(`not (${await lockedSql()})`);
   if (features.threads) where.push('po.thread_root_id is null');
   if (features.communities) where.push('po.community_id is null');
   params.push(me);

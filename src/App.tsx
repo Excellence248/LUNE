@@ -65,6 +65,7 @@ const Messages = page(loadMessages);
 const Leaderboard = page(() => import("./pages/Leaderboard"));
 const Rewards = page(() => import("./pages/Rewards"));
 const Insights = page(() => import("./pages/Insights"));
+const Creator = page(() => import("./pages/Creator"));
 const Bridge = page(() => import("./pages/Bridge"));
 const Referrals = page(() => import("./pages/Referrals"));
 const Explorer = page(() => import("./pages/Explorer"));
@@ -138,6 +139,7 @@ const App = () => (
         <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/insights" element={<Insights />} />
+        <Route path="/creator" element={<Creator />} />
         <Route path="/bridge" element={<Bridge />} />
         <Route path="/referrals" element={<Referrals />} />
         <Route path="/analytics" element={<Analytics />} />

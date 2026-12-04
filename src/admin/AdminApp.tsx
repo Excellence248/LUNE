@@ -10,6 +10,7 @@ import Communities from './Communities';
 import Content from './Content';
 import Members from './Members';
 import Overview from './Overview';
+import Payouts from './Payouts';
 import Reports from './Reports';
 import { ApiError, api, type AdminMe } from './api';
 
@@ -151,6 +152,7 @@ const AdminApp = () => {
               <TabsTrigger value="members">Members</TabsTrigger>
               <TabsTrigger value="content">Content</TabsTrigger>
               <TabsTrigger value="communities">Communities</TabsTrigger>
+              {can('payout.manage') && <TabsTrigger value="payouts">Payouts</TabsTrigger>}
               {can('audit.read') && <TabsTrigger value="audit">Audit log</TabsTrigger>}
             </TabsList>
             <TabsContent value="overview"><Overview /></TabsContent>
@@ -158,6 +160,7 @@ const AdminApp = () => {
             <TabsContent value="members"><Members can={can} /></TabsContent>
             <TabsContent value="content"><Content canRemove={can('content.remove_any')} /></TabsContent>
             <TabsContent value="communities"><Communities canRemove={can('content.remove_any')} /></TabsContent>
+            {can('payout.manage') && <TabsContent value="payouts"><Payouts /></TabsContent>}
             {can('audit.read') && <TabsContent value="audit"><AuditLog /></TabsContent>}
           </Tabs>
         </main>

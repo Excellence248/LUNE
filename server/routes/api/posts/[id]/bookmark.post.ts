@@ -2,6 +2,7 @@ import { defineHandler } from 'nitro';
 import { HTTPError, getRouterParam } from 'nitro/h3';
 import { uuidParam } from '../../../../utils/admin';
 import { requireViewer } from '../../../../utils/auth';
+import { requireCanView } from '../../../../utils/subscriptions';
 import { sql } from '../../../../utils/db';
 import { rateLimit } from '../../../../utils/limits';
 
@@ -10,6 +11,7 @@ export default defineHandler(async (event) => {
   const { profile } = await requireViewer(event);
   await rateLimit('react', profile.id);
   const id = uuidParam(getRouterParam(event, 'id'));
+  await requireCanView(id, profile.id);
   const [ready] = await sql`select to_regclass('public.bookmarks') is not null as ok`;
   if (!ready?.ok) throw new HTTPError('Bookmarks aren’t available yet. Please try again soon.', { status: 503 });
   const removed = await sql`delete from public.bookmarks where user_id = ${profile.id} and post_id = ${id} returning post_id`;

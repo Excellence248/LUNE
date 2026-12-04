@@ -2,6 +2,7 @@ import { defineHandler } from 'nitro';
 import { HTTPError, getRouterParam, readBody } from 'nitro/h3';
 import { uuidParam } from '../../../../utils/admin';
 import { requirePermission } from '../../../../utils/auth';
+import { requireCanView } from '../../../../utils/subscriptions';
 import { isUuid } from '../../../../utils/calls';
 import { rateLimit } from '../../../../utils/limits';
 import { enforceCivility } from '../../../../utils/moderation';
@@ -18,6 +19,7 @@ export default defineHandler(async (event) => {
   const me = await requirePermission(event, 'reply.create');
   await rateLimit('reply', me.id);
   const post = uuidParam(getRouterParam(event, 'id'));
+  await requireCanView(post, me.id);
   type Body = { content?: unknown; parent_id?: unknown; image_url?: unknown };
   const { content, parent_id, image_url } = ((await readBody<Body>(event)) ?? {}) as Body;
   const text = typeof content === 'string' ? content.trim() : '';

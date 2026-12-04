@@ -6,6 +6,7 @@ import Layout from '@/components/lune/Layout';
 import ProfileHero from '@/components/lune/ProfileHero';
 import FollowList, { type FollowKind } from '@/components/lune/FollowList';
 import ProfileBell from '@/components/lune/ProfileBell';
+import SubscribeButton, { useCreatorPlan } from '@/components/lune/SubscribeButton';
 import ProfileActivity from '@/components/lune/ProfileActivity';
 import { EmptyState } from '@/components/lune/Brand';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,7 @@ import { displayNameOf } from '@/lib/names';
 
 const PublicProfileView = ({ username }: { username: string }) => {
   const { user: currentUser } = useWallet();
-  const { posts, isFollowing, followUser, unfollowUser, getProfileByUsername, followingLoading, followingError, refreshFollowing, isBlocked, blockUser, unblockUser } = useSocial();
+  const { posts, isFollowing, followUser, unfollowUser, getProfileByUsername, followingLoading, followingError, refreshFollowing, refreshFeed, isBlocked, blockUser, unblockUser } = useSocial();
   const [reporting, setReporting] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
@@ -31,6 +32,7 @@ const PublicProfileView = ({ username }: { username: string }) => {
   const [followKind, setFollowKind] = useState<FollowKind>('followers');
   const [followsOpen, setFollowsOpen] = useState(false);
   const busy = useRef(false);
+  const { plan, reload: reloadPlan } = useCreatorPlan(username, true);
 
   useEffect(() => {
     let active = true;
@@ -150,6 +152,7 @@ const PublicProfileView = ({ username }: { username: string }) => {
         ) : (
           <>{moreMenu}
           {currentUser && <Button asChild variant="outline" className="rounded-full border-white/15 bg-transparent"><Link to={`/messages/${encodeURIComponent(profile.username)}`}><MessageCircle className="mr-2 h-4 w-4" />Message</Link></Button>}
+          <SubscribeButton creatorId={profile.id} name={displayNameOf(profile)} plan={plan} onChanged={() => { void reloadPlan(); void refreshFeed(); }} />
           {currentUser && following && <ProfileBell targetId={profile.id} name={displayNameOf(profile)} />}
           <Button
             variant={following ? 'outline' : 'default'}
@@ -184,7 +187,7 @@ const PublicProfileView = ({ username }: { username: string }) => {
               <TabsTrigger value="reposts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Reposts</TabsTrigger>
             </TabsList>
           </div>
-          <TabsContent value="posts" className="mt-0"><ProfileActivity key={`${profile.id}-posts`} user={activityUser} kind="posts" personal={false} /></TabsContent>
+          <TabsContent value="posts" className="mt-0"><ProfileActivity key={`${profile.id}-posts-${plan?.subscribed ?? 'no'}`} user={activityUser} kind="posts" personal={false} /></TabsContent>
           <TabsContent value="replies" className="mt-0"><ProfileActivity key={`${profile.id}-replies`} user={activityUser} kind="replies" personal={false} /></TabsContent>
           <TabsContent value="media" className="mt-0"><ProfileActivity key={`${profile.id}-media`} user={activityUser} kind="media" personal={false} /></TabsContent>
           <TabsContent value="reposts" className="mt-0"><ProfileActivity key={`${profile.id}-reposts`} user={activityUser} kind="reposts" personal={false} /></TabsContent>

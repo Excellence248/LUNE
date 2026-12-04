@@ -73,6 +73,16 @@ export const payWithUsdc = (tier: BadgeTier, walletName: WalletName, onStep: (st
     (reference, signature) => api<{ status: 'paid' | 'pending'; tier?: BadgeTier; expires_at?: string | null }>('/api/payments', { method: 'POST', body: { action: 'confirm', reference, signature } }),
   ) as Promise<{ status: 'paid'; tier?: BadgeTier; expires_at?: string | null }>;
 
+/** Pays 30 days of a creator's subscription in USDC (to Lune, which keeps its fee and pays the creator). */
+export const subscribeTo = (creatorId: string, walletName: WalletName, onStep: (step: PaymentStep) => void) =>
+  sendUsdc(walletName, onStep,
+    async () => {
+      const order = await api<{ reference: string; treasury: string; mint: string; amount: number; decimals: number }>('/api/subscriptions', { method: 'POST', body: { action: 'create', creator_id: creatorId } });
+      return { ...order, recipient: order.treasury };
+    },
+    (reference, signature) => api<{ status: 'paid' | 'pending'; expires_at?: string | null }>('/api/subscriptions', { method: 'POST', body: { action: 'confirm', reference, signature } }),
+  ) as Promise<{ status: 'paid'; expires_at?: string | null }>;
+
 /** Tips a post's author in USDC, straight to their own wallet. */
 export const tipPost = (postId: string, amount: number, walletName: WalletName, onStep: (step: PaymentStep) => void) =>
   sendUsdc(walletName, onStep,

@@ -2,6 +2,7 @@ import { defineHandler } from 'nitro';
 import { HTTPError, getRouterParam, readBody } from 'nitro/h3';
 import { uuidParam } from '../../../../utils/admin';
 import { requirePermission } from '../../../../utils/auth';
+import { refuseIfSubscribersOnly } from '../../../../utils/subscriptions';
 import { rateLimit } from '../../../../utils/limits';
 import { sql } from '../../../../utils/db';
 import { notifyPostOwner } from '../../../../utils/push';
@@ -11,6 +12,7 @@ export default defineHandler(async (event) => {
   const me = await requirePermission(event, 'post.react');
   await rateLimit('react', me.id);
   const post = uuidParam(getRouterParam(event, 'id'));
+  await refuseIfSubscribersOnly(post, 'reposted');
   const body = ((await readBody<{ active?: unknown }>(event)) ?? {}) as { active?: unknown };
   if (body.active !== undefined && typeof body.active !== 'boolean') throw new HTTPError('Send { active: true | false }', { status: 400 });
   const active = typeof body.active === 'boolean' ? body.active : !(await sql`select 1 from public.reposts where post_id = ${post} and user_id = ${me.id}`).length;

@@ -2,6 +2,7 @@ import { defineHandler } from 'nitro';
 import { HTTPError, getRouterParam, readBody } from 'nitro/h3';
 import { uuidParam } from '../../../../utils/admin';
 import { requirePermission } from '../../../../utils/auth';
+import { requireCanView } from '../../../../utils/subscriptions';
 import { sql } from '../../../../utils/db';
 import { rateLimit } from '../../../../utils/limits';
 
@@ -10,6 +11,7 @@ export default defineHandler(async (event) => {
   const me = await requirePermission(event, 'post.react');
   await rateLimit('react', me.id);
   const id = uuidParam(getRouterParam(event, 'id'));
+  await requireCanView(id, me.id);
   const { option } = ((await readBody<{ option?: unknown }>(event)) ?? {}) as { option?: unknown };
   if (!Number.isInteger(option) || (option as number) < 0 || (option as number) > 3) throw new HTTPError('Choose an option.', { status: 400 });
   const [ready] = await sql`select to_regclass('public.polls') is not null as ok`;

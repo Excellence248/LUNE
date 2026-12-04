@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Image as ImageIcon, Film, X, UserRound, Loader2, Plus, ListTree, BarChart3, CalendarClock } from 'lucide-react';
+import { Image as ImageIcon, Film, X, UserRound, Loader2, Plus, ListTree, BarChart3, CalendarClock, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ScheduledPosts, { localInputValue } from './ScheduledPosts';
 import { QuoteCard } from './PostExtras';
@@ -15,6 +15,7 @@ import { useWallet } from '@/context/WalletContext';
 import { showSuccess, showError } from '@/utils/toast';
 import { hasPostedFirst, markPostedFirst } from '@/lib/onboarding';
 import { MAX_PICTURES, PICTURE_TYPES } from '@/lib/images';
+import { myPlanActive } from '@/lib/creatorPlan';
 
 const MAX_PARTS = 10;
 
@@ -48,6 +49,9 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
   const [poll, setPoll] = useState<{ options: string[]; hours: number } | null>(null);
   // Scheduling: a local date-time from the picker (empty: post now), and a bump that refreshes the list.
   const [scheduling, setScheduling] = useState(false);
+  // Creators with a plan switched on can make a post for their subscribers only.
+  const [planActive, setPlanActive] = useState(false);
+  const [subscribersOnly, setSubscribersOnly] = useState(false);
   const [when, setWhen] = useState('');
   const [scheduledVersion, setScheduledVersion] = useState(0);
   const [drafts, setDrafts] = useState<Draft[]>([{ key: 0, content: '', images: [] }]);
@@ -67,6 +71,12 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
   const change = (key: number, patch: Partial<Draft>) => setDrafts(previous => previous.map(draft => draft.key === key ? { ...draft, ...patch } : draft));
   const pollReady = !poll || (poll.options.filter(option => option.trim()).length >= 2 && !!drafts[0]?.content.trim());
   const filled = (draft: Draft, index: number) => !!(draft.content.trim() || draft.images.length || (index === 0 && video));
+  useEffect(() => {
+    if (!user || community || quote) { setPlanActive(false); return; }
+    let active = true;
+    void myPlanActive(user.id).then(on => { if (active) setPlanActive(on); });
+    return () => { active = false; };
+  }, [user?.id, community, quote]);
   const ready = pollReady && drafts.every(filled);
 
   const handleVideo = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -99,7 +109,9 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
     try {
       const parts: PostPart[] = drafts.map((draft, index) => ({ content: draft.content, images: draft.images, video: index === 0 ? video : null }));
       const publishAt = when ? new Date(when).toISOString() : undefined;
+      const lockedPost = canLock && subscribersOnly;
       await publish(parts, {
+        subscribersOnly: lockedPost,
         community,
         quoteOf: quote?.id,
         poll: poll ? { options: poll.options.map(option => option.trim()).filter(Boolean), hours: poll.hours } : undefined,
@@ -107,6 +119,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
         publishAt,
       });
       setPoll(null);
+      setSubscribersOnly(false);
       setWhen('');
       setScheduling(false);
       if (publishAt) {
@@ -119,7 +132,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
       setVideo(null);
       if (!community) markPostedFirst(user.id);
       setDrafts([{ key: nextKey.current++, content: '', images: [] }]);
-      showSuccess(parts.length > 1 ? 'Your thread was posted.' : community ? 'Your post is in the community.' : 'Your public post was saved.');
+      showSuccess(parts.length > 1 ? 'Your thread was posted.' : community ? 'Your post is in the community.' : lockedPost ? 'Your post for subscribers was saved.' : 'Your public post was saved.');
       onPosted?.();
     } catch (error) {
       showError(error instanceof Error ? error.message : 'Post could not be saved. Please retry.');
@@ -146,6 +159,8 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
   }
 
   const isThread = drafts.length > 1;
+  // The switch shows only for a single, plain post by a creator whose plan is on.
+  const canLock = planActive && !community && !quote && !isThread && !poll;
   return (
     <div className="px-4 md:px-6 pt-5 pb-3">
       <input type="file" ref={fileInputRef} onChange={handleFiles} multiple accept={PICTURE_TYPES.join(',')} className="hidden" aria-label="Choose pictures" />
@@ -161,7 +176,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
           </div>
           <div className={`flex-1 min-w-0 ${index < drafts.length - 1 ? 'pb-4' : ''}`}>
             <div className="flex items-center justify-between">
-              <p className="text-xs text-white/35 mb-1">{index === 0 ? (community ? 'Posting in this community' : 'Public · visible to everyone') : `Post ${index + 1} of the thread`}</p>
+              <p className="text-xs text-white/35 mb-1">{index === 0 ? (community ? 'Posting in this community' : canLock && subscribersOnly ? 'Subscribers only' : 'Public · visible to everyone') : `Post ${index + 1} of the thread`}</p>
               {isThread && <button type="button" disabled={posting} onClick={() => setDrafts(previous => previous.filter(row => row.key !== draft.key))} aria-label={`Remove post ${index + 1}`} className="text-xs text-white/35 hover:text-red-300">Remove</button>}
             </div>
             <textarea
@@ -203,6 +218,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
                 </div>
               </div>
             )}
+            {index === 0 && canLock && subscribersOnly && <p className="mb-2 flex items-center gap-1.5 text-xs text-lune-200"><Lock size={12} />Only your subscribers will be able to read this post.</p>}
             {index === 0 && quote && <div className="mb-3"><QuoteCard quote={{ id: quote.id, user_id: quote.user_id, content: quote.content, created_at: quote.created_at, images: quote.images ?? [], profiles: quote.profiles }} compact /></div>}
             {index === 0 && video && <VideoThumb file={video} disabled={posting} onRemove={() => setVideo(null)} />}
             {draft.images.length > 0 && (
@@ -216,6 +232,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
                 {draft.images.length > 0 && <span className="text-xs text-white/40 tabular-nums">{draft.images.length}/{MAX_PICTURES}</span>}
                 {index === 0 && <button type="button" disabled={posting || !!video || draft.images.length > 0} onClick={() => videoInputRef.current?.click()} aria-label="Add a video" title="Add a video" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><Film size={18} /></button>}
                 {index === 0 && !poll && <button type="button" disabled={posting} onClick={() => setPoll({ options: ['', ''], hours: 24 })} aria-label="Add a poll" title="Add a poll" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><BarChart3 size={18} /></button>}
+                {index === 0 && canLock && <button type="button" disabled={posting} onClick={() => setSubscribersOnly(on => !on)} aria-pressed={subscribersOnly} aria-label="Subscribers only" title="Subscribers only" className={cn('flex h-9 w-9 items-center justify-center rounded-full disabled:opacity-40', subscribersOnly ? 'bg-lune-500/25 text-lune-200' : 'text-lune-300 hover:bg-lune-500/10')}><Lock size={18} /></button>}
                 {index === 0 && <button type="button" disabled={posting} onClick={() => { setScheduling(open => !open); if (!when) setWhen(localInputValue(new Date(Date.now() + 60 * 60 * 1000))); }} aria-label="Schedule this post" aria-pressed={scheduling} title="Schedule for later" className={cn('h-9 w-9 flex items-center justify-center rounded-full disabled:opacity-40', scheduling ? 'bg-lune-500/20 text-lune-200' : 'text-lune-300 hover:bg-lune-500/10')}><CalendarClock size={18} /></button>}
               </div>
               <span className="text-xs text-white/35 tabular-nums">{draft.content.length}/2000</span>

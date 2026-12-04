@@ -19,9 +19,10 @@ const load = async (kind: string, key: string): Promise<Card | null> => {
   if (kind === 'post') {
     if (!UUID.test(key)) return null;
     const [row] = await sql`select public.post_json(po) as post from public.posts po where po.id = ${key}`;
-    const post = row?.post as { content?: string; image_url?: string; images?: string[]; profiles?: { username?: string; display_name?: string; avatar_url?: string } } | undefined;
+    const post = row?.post as { locked?: boolean; content?: string; image_url?: string; images?: string[]; profiles?: { username?: string; display_name?: string; avatar_url?: string } } | undefined;
     if (!post) return null;
     const who = post.profiles?.display_name || post.profiles?.username || 'Someone';
+    if (post.locked) return { title: `${who} on Lune`, description: 'A post for subscribers on Lune.', image: post.profiles?.avatar_url || '' };
     return { title: `${who} on Lune`, description: post.content || 'Shared a picture on Lune.', image: post.images?.[0] || post.image_url || post.profiles?.avatar_url || '' };
   }
   if (kind === 'profile') {

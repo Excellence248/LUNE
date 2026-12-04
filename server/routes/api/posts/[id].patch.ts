@@ -5,6 +5,7 @@ import { requirePermission } from '../../../utils/auth';
 import { sql } from '../../../utils/db';
 import { rateLimit } from '../../../utils/limits';
 import { enforceCivility } from '../../../utils/moderation';
+import { subscriptionsReady } from '../../../utils/subscriptions';
 
 // Body: { content }. Edits your own post's text within 15 minutes of posting; it then shows as "edited".
 export default defineHandler(async (event) => {
@@ -27,6 +28,9 @@ export default defineHandler(async (event) => {
     if ((error as { code?: string }).code === '23514') throw new HTTPError((error as Error).message.includes('15 minutes') ? 'Posts can only be edited in the first 15 minutes.' : 'That edit isn’t allowed.', { status: 400 });
     throw error;
   }
-  const [row] = await sql`select public.post_json(po) as post from public.posts po where po.id = ${id}`;
+  // The author is the one editing, so they see the post in full.
+  const [row] = (await subscriptionsReady())
+    ? await sql`select public.post_json_v(po, ${me.id}) as post from public.posts po where po.id = ${id}`
+    : await sql`select public.post_json(po) as post from public.posts po where po.id = ${id}`;
   return row.post;
 });

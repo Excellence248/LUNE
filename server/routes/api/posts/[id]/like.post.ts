@@ -2,6 +2,7 @@ import { defineHandler } from 'nitro';
 import { HTTPError, getRouterParam, readBody } from 'nitro/h3';
 import { uuidParam } from '../../../../utils/admin';
 import { requirePermission } from '../../../../utils/auth';
+import { requireCanView } from '../../../../utils/subscriptions';
 import { rateLimit } from '../../../../utils/limits';
 import { sql } from '../../../../utils/db';
 import { POST_REACTIONS, extrasReady, requireExtras, type PostReaction } from '../../../../utils/extras';
@@ -16,6 +17,7 @@ export default defineHandler(async (event) => {
   const me = await requirePermission(event, 'post.react');
   await rateLimit('react', me.id);
   const post = uuidParam(getRouterParam(event, 'id'));
+  await requireCanView(post, me.id);
   const body = ((await readBody<{ active?: unknown; kind?: unknown }>(event)) ?? {}) as { active?: unknown; kind?: unknown };
   if (body.active !== undefined && typeof body.active !== 'boolean') throw new HTTPError('Send { active: true | false }', { status: 400 });
   if (body.kind !== undefined && !(POST_REACTIONS as readonly unknown[]).includes(body.kind)) throw new HTTPError('Unknown reaction.', { status: 400 });

@@ -2,7 +2,7 @@
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircle, Repeat2, Heart, Coins, SendHorizontal, MoreHorizontal, Trash2, Flag, Ban, Users, ListTree, Bookmark, Quote, Pencil, Pin, Image as ImageIcon, X, BarChart2, Send, Share2 } from 'lucide-react';
+import { MessageCircle, Repeat2, Heart, Coins, SendHorizontal, MoreHorizontal, Trash2, Flag, Ban, Users, ListTree, Bookmark, Quote, Pencil, Pin, Image as ImageIcon, X, BarChart2, Send, Share2, Crown } from 'lucide-react';
 import ReactionButton, { type PostReaction } from './Reactions';
 import ShareToChat, { postLink, sharePost } from './ShareToChat';
 import { compactCount, watchView } from '@/lib/views';
@@ -12,6 +12,7 @@ import { PollView, QuoteCard } from './PostExtras';
 import MentionSuggestions from './MentionSuggestions';
 import ImageGrid, { Lightbox } from './ImageGrid';
 import LinkPreview, { URL_PATTERN, firstLink, shortLink } from './LinkPreview';
+import LockedPost from './LockedPost';
 import { PICTURE_TYPES } from '@/lib/images';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -410,9 +411,11 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
             </div>
           </div>
 
-          <p className="selectable mt-1 text-[15px] text-white/85 leading-relaxed whitespace-pre-wrap break-words">
-            {editing ? null : renderContent(edited?.content ?? body, goTo)}
-          </p>
+          {post.locked ? <LockedPost username={displayUsername} name={displayUsername ? `@${displayUsername}` : 'this member'} /> : (
+            <p className="selectable mt-1 text-[15px] text-white/85 leading-relaxed whitespace-pre-wrap break-words">
+              {editing ? null : renderContent(edited?.content ?? body, goTo)}
+            </p>
+          )}
           {editing && (
             <div className="mt-2 space-y-2">
               <textarea value={draftText} maxLength={2000} rows={3} autoFocus aria-label="Edit your post" onChange={event => setDraftText(event.target.value)}
@@ -444,6 +447,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
             </div>
           )}
 
+          {!post.locked && (
           <div className="mt-2 -ml-2 flex items-center justify-between max-w-sm">
             <ActionButton
               icon={MessageCircle}
@@ -489,6 +493,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
             )}
             {!isOwnPost && <ActionButton icon={Coins} tone="amber" label={currentUser ? `Tip @${displayUsername || 'author'} in USDC` : 'Log in to tip'} disabled={!currentUser} onClick={() => setIsTipOpen(true)} />}
           </div>
+          )}
 
           {!showComments && !!post.replies?.length && (() => {
             const count = replyCount;
@@ -541,6 +546,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                           {displayNameOf(reply.profiles)}
                         </button>
                         <VerifiedBadge username={reply.profiles?.username} />
+                        {reply.supporter && <span title="Subscriber" aria-label="Subscriber" className="inline-flex text-amber-300"><Crown size={12} className="fill-current" /></span>}
                         {reply.user_id === post.user_id && <span className="rounded-full border border-lune-400/30 bg-lune-500/15 px-1.5 py-px text-[10px] font-semibold text-lune-200">Author</span>}
                         {reply.profiles?.username && <span className="truncate text-white/30">@{reply.profiles.username}</span>}
                         <span className="text-white/30">· {shortAgo(reply.created_at)}</span>

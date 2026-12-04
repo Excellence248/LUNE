@@ -21,7 +21,7 @@ const COLUMN: Record<Kind, string> = { post: 'posts', story: 'stories', live: 'l
  * Only people who still follow them, who asked for this kind of thing, and who haven't blocked them (or been blocked).
  * Never throws: a failed alert must not stop the post, story or room it is about.
  */
-export const notifyBell = async (authorId: string, kind: Kind, { postId, link, text }: { postId?: string; link?: string; text?: string }) => {
+export const notifyBell = async (authorId: string, kind: Kind, { postId, link, text, subscribersOnly }: { postId?: string; link?: string; text?: string; subscribersOnly?: boolean }) => {
   try {
     if (!(await bellsReady())) return;
     // A host reconnecting must not ring everyone again.
@@ -36,6 +36,7 @@ export const notifyBell = async (authorId: string, kind: Kind, { postId, link, t
        where pb.target_id = $1 and pb.${COLUMN[kind]}
          and exists (select 1 from public.follows f where f.follower_id = pb.follower_id and f.following_id = $1)
          and not public.is_blocked_between(pb.follower_id, $1)
+         ${subscribersOnly ? 'and public.is_subscribed(pb.follower_id, $1)' : ''}
        order by pb.created_at limit ${MAX_RECIPIENTS}
        returning user_id`,
       [authorId, `bell_${kind}`, postId ?? null, link ?? null],

@@ -5,17 +5,18 @@ import { feedFeatures } from './feed';
 import { enforceCivility } from './moderation';
 import { notifyBell } from './bells';
 import { notifyMentions } from './push';
+import { refuseIfSubscribersOnly, subscriptionsReady } from './subscriptions';
 
 const MEDIA_PATH = /^\/api\/media\/([0-9a-f-]{36})$/;
 const MAX_PARTS = 10;
 const MAX_PICTURES = 10;
 
 interface PartInput { content?: unknown; images?: unknown; video?: unknown }
-export interface PostBody { video?: unknown; content?: unknown; image_url?: unknown; images?: unknown; parts?: unknown; community?: unknown; quote_of?: unknown; poll?: unknown; publish_at?: unknown }
+export interface PostBody { subscribers_only?: unknown; video?: unknown; content?: unknown; image_url?: unknown; images?: unknown; parts?: unknown; community?: unknown; quote_of?: unknown; poll?: unknown; publish_at?: unknown }
 const POLL_HOURS = [1, 6, 24, 72, 168];
 
 type Part = { content: string; images: string[]; video?: string };
-interface CheckedPost { parts: Part[]; video: string | null; community: string | null; quoteOf: string | null; poll: { options: string[]; hours: number } | null; threads: boolean }
+interface CheckedPost { subscribersOnly: boolean; parts: Part[]; video: string | null; community: string | null; quoteOf: string | null; poll: { options: string[]; hours: number } | null; threads: boolean }
 
 // Checks a post, or a whole thread, with up to 10 pictures each, without saving anything.
 //   { parts: [{ content, images: ['/api/media/<id>', …] }, …], community?: slug }
@@ -101,18 +102,34 @@ const checkPost = async (me: { id: string }, body: PostBody): Promise<CheckedPos
     const [target] = await sql`select public.is_blocked_between(user_id, ${me.id}) as blocked from public.posts where id = ${quoteOf}`;
     if (!target) throw new HTTPError('The post you are quoting no longer exists.', { status: 404 });
     if (target.blocked) throw new HTTPError('You can’t quote this account.', { status: 403 });
+    await refuseIfSubscribersOnly(quoteOf, 'quoted');
   }
   if (poll) for (const option of poll.options) await enforceCivility(me.id, 'post', option);
 
-  return { parts, video, community, quoteOf, poll, threads: features.threads };
+  // A subscribers-only post: one plain post by a creator whose plan is switched on.
+  let subscribersOnly = false;
+  if (body.subscribers_only != null && body.subscribers_only !== false) {
+    if (body.subscribers_only !== true) throw new HTTPError('Invalid request.', { status: 400 });
+    if (!(await subscriptionsReady())) throw new HTTPError('Posts for subscribers aren’t available yet.', { status: 503 });
+    if (parts.length > 1 || community || quoteOf || poll) throw new HTTPError('A subscribers-only post is a single post: no thread, community, quote or poll.', { status: 400 });
+    const [plan] = await sql`select active from public.creator_plans where creator_id = ${me.id}`;
+    if (!plan?.active) throw new HTTPError('Switch on your subscription plan first (Creator page).', { status: 403 });
+    subscribersOnly = true;
+  }
+
+  return { subscribersOnly, parts, video, community, quoteOf, poll, threads: features.threads };
 };
 
 /** Checks and publishes a post (or thread) for member `me`, tells anyone it mentions, and returns it. */
 export const createPost = async (me: { id: string }, body: PostBody) => {
-  const { parts, video, community, quoteOf, poll, threads } = await checkPost(me, body);
+  const { subscribersOnly, parts, video, community, quoteOf, poll, threads } = await checkPost(me, body);
   try {
     let rootId: string;
-    if (threads) {
+    if (subscribersOnly) {
+      // Created and locked in one step, so it is never visible unlocked, even for an instant.
+      const [created] = await sql`select public.create_subscribers_post(${me.id}, ${JSON.stringify(parts)}::jsonb) as id`;
+      rootId = created.id as string;
+    } else if (threads) {
       const [created] = await sql`select public.create_post_thread(${me.id}, ${community}, ${JSON.stringify(parts)}::jsonb) as id`;
       rootId = created.id as string;
     } else {
@@ -131,10 +148,14 @@ export const createPost = async (me: { id: string }, body: PostBody) => {
         throw error;
       }
     }
-    const [row] = await sql`select public.post_json(po) as post from public.posts po where po.id = ${rootId}`;
-    for (const part of parts) if (part.content) await notifyMentions(me.id, part.content, `/post/${rootId}`);
+    // The author sees their own post in full, locked or not.
+    const [row] = (await subscriptionsReady())
+      ? await sql`select public.post_json_v(po, ${me.id}) as post from public.posts po where po.id = ${rootId}`
+      : await sql`select public.post_json(po) as post from public.posts po where po.id = ${rootId}`;
+    // A subscribers-only post doesn't quote its words in a mention or a bell alert: only subscribers hear about it.
+    if (!subscribersOnly) for (const part of parts) if (part.content) await notifyMentions(me.id, part.content, `/post/${rootId}`);
     // Followers who rang their bell (posts in a community are for its members, so they don't).
-    if (!community) await notifyBell(me.id, 'post', { postId: rootId, text: parts[0].content.slice(0, 100) || (video ? 'Posted a video' : parts[0].images.length ? 'Posted a picture' : undefined) });
+    if (!community) await notifyBell(me.id, 'post', { postId: rootId, subscribersOnly, text: subscribersOnly ? 'A new post for subscribers' : parts[0].content.slice(0, 100) || (video ? 'Posted a video' : parts[0].images.length ? 'Posted a picture' : undefined) });
     return row.post;
   } catch (error) {
     const code = (error as { code?: string }).code;

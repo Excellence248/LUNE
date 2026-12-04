@@ -45,6 +45,8 @@ export interface Reply {
   likes?: { user_id: string }[];
   /** One picture attached to the reply. */
   image_url?: string | null;
+  /** The author subscribes to the post's author (shows a supporter badge). */
+  supporter?: boolean;
 }
 
 export interface Post {
@@ -56,6 +58,9 @@ export interface Post {
   images?: string[];
   /** A short video clip on the post (instead of pictures). */
   video_url?: string | null;
+  /** For the creator's subscribers only. `locked` means you can't read it: you only see that it exists. */
+  subscribers_only?: boolean;
+  locked?: boolean;
   /** How many follow-up posts the author added in a thread (on the first post). */
   thread_count?: number;
   thread_root_id?: string | null;
@@ -133,7 +138,7 @@ interface SocialContextType {
   refreshFeed: () => Promise<void>;
   addPost: (content: string, image?: File) => Promise<void>;
   /** Publishes a post, or a thread when there is more than one part, with up to 10 pictures each. */
-  publish: (parts: PostPart[], options?: { community?: string; quoteOf?: string; poll?: { options: string[]; hours: number }; onProgress?: (done: number, total: number) => void; /** ISO time: check now, publish then. Resolves to null. */ publishAt?: string }) => Promise<Post | null>;
+  publish: (parts: PostPart[], options?: { subscribersOnly?: boolean; community?: string; quoteOf?: string; poll?: { options: string[]; hours: number }; onProgress?: (done: number, total: number) => void; /** ISO time: check now, publish then. Resolves to null. */ publishAt?: string }) => Promise<Post | null>;
   /** Your private saved posts. */
   isBookmarked: (postId: string) => boolean;
   toggleBookmark: (postId: string) => Promise<boolean>;
@@ -326,7 +331,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
       const urls = await uploadPictures(files, count => { done = count; options.onProgress?.(done, files.length); });
       const video = parts[0].video ? await uploadImage(parts[0].video) : undefined;
       let cursor = 0;
-      const body = { video, parts: parts.map(part => ({ content: part.content.trim(), images: urls.slice(cursor, cursor += part.images.length) })), community: options.community, quote_of: options.quoteOf, poll: options.poll, publish_at: options.publishAt };
+      const body = { video, parts: parts.map(part => ({ content: part.content.trim(), images: urls.slice(cursor, cursor += part.images.length) })), community: options.community, quote_of: options.quoteOf, poll: options.poll, publish_at: options.publishAt, subscribers_only: options.subscribersOnly || undefined };
       if (currentUserId.current !== author) throw new Error('Your account changed while posting. Log in and try again.');
       if (options.publishAt) { await api('/api/posts', { method: 'POST', body }); return null; }
       const post = await api<Post>('/api/posts', { method: 'POST', body });
