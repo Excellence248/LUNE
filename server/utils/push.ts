@@ -78,7 +78,7 @@ export interface PushMessage {
   chatFrom?: string;
 }
 
-export const PUSH_CATEGORIES = ['messages', 'calls', 'replies', 'likes', 'follows', 'mentions'] as const;
+export const PUSH_CATEGORIES = ['messages', 'calls', 'replies', 'likes', 'follows', 'mentions', 'bells'] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
 /** Sends a notification to every device a member has enabled. Never throws; dead devices are forgotten. */

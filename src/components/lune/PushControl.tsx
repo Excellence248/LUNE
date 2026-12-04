@@ -18,6 +18,7 @@ const KINDS = [
   ['likes', 'Likes and reposts', 'Someone likes or reposts your post'],
   ['follows', 'New followers', 'Someone starts following you'],
   ['mentions', 'Mentions', 'Someone mentions you with @'],
+  ['bells', 'Accounts you rang the bell for', 'New posts, stories and live rooms from people you chose'],
 ] as const;
 type Kind = (typeof KINDS)[number][0];
 

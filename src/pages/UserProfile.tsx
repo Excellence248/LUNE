@@ -5,6 +5,7 @@ import { Ban, Flag, Loader2, MessageCircle, MoreHorizontal, UserMinus, UserPlus,
 import Layout from '@/components/lune/Layout';
 import ProfileHero from '@/components/lune/ProfileHero';
 import FollowList, { type FollowKind } from '@/components/lune/FollowList';
+import ProfileBell from '@/components/lune/ProfileBell';
 import ProfileActivity from '@/components/lune/ProfileActivity';
 import { EmptyState } from '@/components/lune/Brand';
 import { Button } from '@/components/ui/button';
@@ -149,6 +150,7 @@ const PublicProfileView = ({ username }: { username: string }) => {
         ) : (
           <>{moreMenu}
           {currentUser && <Button asChild variant="outline" className="rounded-full border-white/15 bg-transparent"><Link to={`/messages/${encodeURIComponent(profile.username)}`}><MessageCircle className="mr-2 h-4 w-4" />Message</Link></Button>}
+          {currentUser && following && <ProfileBell targetId={profile.id} name={displayNameOf(profile)} />}
           <Button
             variant={following ? 'outline' : 'default'}
             disabled={!currentUser || pending || followingLoading || !!followingError}

@@ -91,8 +91,10 @@ export interface Notification {
   id: string;
   user_id: string;
   actor_id: string;
-  type: 'like' | 'repost' | 'reply' | 'follow';
+  type: 'like' | 'repost' | 'reply' | 'follow' | 'bell_post' | 'bell_story' | 'bell_live';
   post_id?: string;
+  /** Where a story or live notification leads, inside the app. */
+  link?: string | null;
   read: boolean;
   created_at: string;
   actor_profile?: { username: string; display_name?: string; avatar_url: string };

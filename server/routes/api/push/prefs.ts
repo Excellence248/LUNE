@@ -8,7 +8,7 @@ import { PUSH_CATEGORIES } from '../../../utils/push';
 
 const ALL_ON = Object.fromEntries(PUSH_CATEGORIES.map(name => [name, true]));
 
-// GET: the caller's notification switches, { messages, calls, replies, likes, follows, mentions } (all on
+// GET: the caller's notification switches, { messages, calls, replies, likes, follows, mentions, bells } (all on
 // until changed). POST: the same keys (any of them) as booleans to change them.
 export default defineHandler(async (event) => {
   event.res.headers.set('Cache-Control', 'no-store');
@@ -30,7 +30,9 @@ export default defineHandler(async (event) => {
     }
   }
   try {
-    const [row] = await sql`select messages, calls, replies, likes, follows, mentions from public.notification_prefs where user_id = ${profile.id}`;
+    // The bell switch arrived later; before its migration the older switches still work.
+    const [row] = await sql`select messages, calls, replies, likes, follows, mentions, bells from public.notification_prefs where user_id = ${profile.id}`
+      .catch(async error => { if (!isMissingSchema(error)) throw error; return sql`select messages, calls, replies, likes, follows, mentions from public.notification_prefs where user_id = ${profile.id}`; });
     return { available: true, ...ALL_ON, ...(row ?? {}) };
   } catch (error) {
     if (!isMissingSchema(error)) throw error;

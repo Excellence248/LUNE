@@ -3,6 +3,7 @@ import { sql } from './db';
 import { extrasReady, requireExtras } from './extras';
 import { feedFeatures } from './feed';
 import { enforceCivility } from './moderation';
+import { notifyBell } from './bells';
 import { notifyMentions } from './push';
 
 const MEDIA_PATH = /^\/api\/media\/([0-9a-f-]{36})$/;
@@ -132,6 +133,8 @@ export const createPost = async (me: { id: string }, body: PostBody) => {
     }
     const [row] = await sql`select public.post_json(po) as post from public.posts po where po.id = ${rootId}`;
     for (const part of parts) if (part.content) await notifyMentions(me.id, part.content, `/post/${rootId}`);
+    // Followers who rang their bell (posts in a community are for its members, so they don't).
+    if (!community) await notifyBell(me.id, 'post', { postId: rootId, text: parts[0].content.slice(0, 100) || (video ? 'Posted a video' : parts[0].images.length ? 'Posted a picture' : undefined) });
     return row.post;
   } catch (error) {
     const code = (error as { code?: string }).code;

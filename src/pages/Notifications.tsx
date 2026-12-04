@@ -2,7 +2,7 @@ import { displayNameOf } from '@/lib/names';
 import { RowListSkeleton } from '@/components/lune/Skeletons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, CheckCheck, Heart, Loader2, MessageSquare, RefreshCw, Repeat2, UserPlus } from 'lucide-react';
+import { Bell, CheckCheck, Heart, Loader2, MessageSquare, Radio, RefreshCw, Repeat2, Sparkles, UserPlus } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { formatDistanceToNow } from 'date-fns';
 import Layout from '@/components/lune/Layout';
@@ -24,7 +24,7 @@ interface Group { key: string; items: Notification[]; actors: Actor[]; unread: b
 const groupNotifications = (list: Notification[]): Group[] => {
   const groups = new Map<string, Group>();
   for (const notif of list) {
-    const key = notif.type === 'follow' ? `follow:${new Date(notif.created_at).toDateString()}` : notif.post_id ? `${notif.type}:${notif.post_id}` : `${notif.type}:${notif.id}`;
+    const key = notif.type === 'follow' ? `follow:${new Date(notif.created_at).toDateString()}` : notif.type === 'bell_story' ? `bell_story:${notif.actor_id}:${new Date(notif.created_at).toDateString()}` : notif.post_id ? `${notif.type}:${notif.post_id}` : `${notif.type}:${notif.id}`;
     const group = groups.get(key) ?? { key, items: [], actors: [], unread: false };
     group.items.push(notif);
     if (!notif.read) group.unread = true;
@@ -62,6 +62,9 @@ const NotificationList = () => {
       case 'like': return <Heart className="fill-pink-400 text-pink-400" size={12} />;
       case 'repost': return <Repeat2 className="text-emerald-400" size={12} />;
       case 'reply': return <MessageSquare className="text-sky-400" size={12} />;
+      case 'bell_post': return <Bell className="fill-amber-300 text-amber-300" size={12} />;
+      case 'bell_story': return <Sparkles className="text-amber-300" size={12} />;
+      case 'bell_live': return <Radio className="text-red-400" size={12} />;
       default: return <UserPlus className="text-lune-300" size={12} />;
     }
   };
@@ -70,6 +73,9 @@ const NotificationList = () => {
       case 'like': return 'liked your post';
       case 'repost': return 'reposted your post';
       case 'reply': return 'replied to your post';
+      case 'bell_post': return 'posted';
+      case 'bell_story': return 'added to their story';
+      case 'bell_live': return 'is live now';
       default: return 'started following you';
     }
   };
@@ -95,7 +101,7 @@ const NotificationList = () => {
             const first = group.actors[0];
             const firstPath = first?.username ? `/profile/${encodeURIComponent(first.username)}` : '/';
             // One person: their profile; several new followers: your own profile, where the Followers list is.
-            const activityPath = notif.post_id ? `/post/${notif.post_id}` : notif.type === 'follow' && group.actors.length > 1 ? '/profile' : firstPath;
+            const activityPath = notif.type.startsWith('bell_') && notif.link ? notif.link : notif.post_id ? `/post/${notif.post_id}` : notif.type === 'follow' && group.actors.length > 1 ? '/profile' : firstPath;
             const more = group.actors.length - 1;
             const name = (actor?: Actor) => (actor ? displayNameOf(actor, 'Someone') : 'Someone');
             return (
@@ -135,7 +141,7 @@ const Notifications = () => {
   return (
     <Layout>
       <div className="mx-auto w-full max-w-2xl">
-        <PageHeader eyebrow="Your network" icon={Bell} title="Activity" description="Likes, reposts, replies and new followers." />
+        <PageHeader eyebrow="Your network" icon={Bell} title="Activity" description="Likes, reposts, replies, new followers, and news from people whose bell you rang." />
         {user ? <NotificationList key={user.id} /> : loading ? <div role="status" className="flex items-center justify-center gap-2 py-16 text-white/50"><Loader2 className="h-5 w-5 animate-spin" /> Checking your account…</div> : <div className="lune-card"><EmptyState icon={Bell} title="Sign in to see activity"><Link to="/signin" className="text-lune-300 hover:underline">Log in</Link> to your account. Notifications are private.</EmptyState></div>}
       </div>
     </Layout>

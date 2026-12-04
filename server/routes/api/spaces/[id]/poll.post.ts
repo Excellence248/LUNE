@@ -3,6 +3,7 @@ import { HTTPError, readBody } from 'nitro/h3';
 import { requireAdultViewer } from '../../../../utils/auth';
 import { rateLimit } from '../../../../utils/limits';
 import { sql } from '../../../../utils/db';
+import { notifyBell } from '../../../../utils/bells';
 import { boundedJson, spaceParam } from '../../../../utils/spaces';
 
 interface Body { meta?: Record<string, unknown>; lobby?: Record<string, unknown>; after?: unknown }
@@ -27,8 +28,13 @@ export default defineHandler(async (event) => {
       insert into public.spaces_live (space_id, host_id, lobby) values (${space}, ${profile.id}, ${boundedJson(body.lobby ?? {})}::jsonb)
       on conflict (space_id) do update set host_id = excluded.host_id, lobby = excluded.lobby, last_seen = now()
         where spaces_live.host_id = excluded.host_id or spaces_live.last_seen < now() - interval '30 seconds'
-      returning host_id`;
+      returning host_id, (xmax = 0) as created`;
     isHost = row?.host_id === profile.id;
+    // A room that has just gone live (not a host reconnecting) rings the bell of the people who asked for that.
+    if (isHost && row?.created) {
+      const title = typeof body.lobby?.title === 'string' ? body.lobby.title.slice(0, 80) : '';
+      await notifyBell(profile.id, 'live', { link: `/spaces/${space}`, text: title });
+    }
     if (!isHost) throw new HTTPError('Someone else is hosting this space.', { status: 409 });
   }
   const wantsSpeaker = body.meta?.role === 'speaker';

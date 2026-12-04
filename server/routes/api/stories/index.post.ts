@@ -2,6 +2,7 @@ import { defineHandler } from 'nitro';
 import { HTTPError, readBody } from 'nitro/h3';
 import { requirePermission } from '../../../utils/auth';
 import { sql } from '../../../utils/db';
+import { notifyBell } from '../../../utils/bells';
 import { requireExtras } from '../../../utils/extras';
 import { rateLimit } from '../../../utils/limits';
 import { enforceCivility } from '../../../utils/moderation';
@@ -31,5 +32,6 @@ export default defineHandler(async (event) => {
   const [story] = await sql`
     insert into public.stories (user_id, media_url, content, background) values (${me.id}, ${media}, ${content}, ${background})
     returning id, user_id, media_url, content, background, created_at, expires_at`;
+  await notifyBell(me.id, 'story', { link: '/' });
   return { ...story, seen: true, view_count: 0 };
 });
