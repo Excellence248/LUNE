@@ -5,11 +5,16 @@ import { sql } from '../../utils/db';
 import { feedFeatures } from '../../utils/feed';
 
 // ?q= searches post text (a leading # finds hashtags) and communities. People come from /api/profiles?q=.
-// Returns { posts, communities } with up to 30 posts (newest first, first posts only) and 12 communities.
+// ?sort=latest (default) or top (most liked and replied to), ?offset= for the next page.
+// Returns { posts, communities, hasMore }: 20 posts a page (first posts only); communities come with the first page.
+const PAGE = 20;
 export default defineHandler(async (event) => {
   event.res.headers.set('Cache-Control', 'no-store');
-  const q = ((getQuery(event) as Record<string, string | undefined>).q ?? '').trim().slice(0, 64);
-  if (q.replace(/^[#@]/, '').length < 2) return { posts: [], communities: [] };
+  const query = getQuery(event) as Record<string, string | undefined>;
+  const q = (query.q ?? '').trim().slice(0, 64);
+  const top = query.sort === 'top';
+  const offset = Math.max(0, Math.min(500, Math.floor(Number(query.offset) || 0)));
+  if (q.replace(/^[#@]/, '').length < 2) return { posts: [], communities: [], hasMore: false };
   const features = await feedFeatures();
   const viewer = await getViewer(event);
   const me = viewer?.profile.id ?? null;
@@ -25,14 +30,19 @@ export default defineHandler(async (event) => {
   if (features.communities) where.push('po.community_id is null');
   params.push(me);
   where.push(`not exists (select 1 from public.blocks b where (b.blocker_id = $${params.length}::uuid and b.blocked_id = po.user_id) or (b.blocked_id = $${params.length}::uuid and b.blocker_id = po.user_id))`);
-  const posts = await sql.query(`select public.post_json(po) as post from public.posts po where ${where.join(' and ')} order by po.created_at desc limit 30`, params);
+  // "Top" means the most liked and replied to (a reply counts double), newest first among equals.
+  const order = top
+    ? '((select count(*) from public.likes l where l.post_id = po.id) + 2 * (select count(*) from public.replies r where r.post_id = po.id)) desc, po.created_at desc, po.id'
+    : 'po.created_at desc, po.id';
+  const rows = await sql.query(`select public.post_json(po) as post from public.posts po where ${where.join(' and ')} order by ${order} limit ${PAGE + 1} offset ${offset}`, params);
+  const posts = rows.slice(0, PAGE);
 
-  const communities = features.communities ? await sql`
+  const communities = features.communities && offset === 0 ? await sql`
     select c.id, c.slug, c.name, c.description, c.avatar_url, c.cover_url, c.created_at,
       (select count(*)::int from public.community_members m where m.community_id = c.id) as member_count,
       (select m.role from public.community_members m where m.community_id = c.id and m.profile_id = ${me}::uuid) as viewer_role
     from public.communities c
     where c.name ilike ${like} or c.slug ilike ${like} or c.description ilike ${like}
     order by member_count desc limit 12` : [];
-  return { posts: posts.map(row => row.post), communities };
+  return { posts: posts.map(row => row.post), communities, hasMore: rows.length > PAGE };
 });

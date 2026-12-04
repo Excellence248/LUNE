@@ -16,6 +16,8 @@ import type { CommunitySummary } from '@/lib/communities';
 import { cn } from '@/lib/utils';
 
 type Tab = 'all' | 'people' | 'posts' | 'communities';
+type Sort = 'latest' | 'top';
+interface Found { posts: Post[]; communities: CommunitySummary[]; hasMore: boolean }
 
 const Search = () => {
   const [params, setParams] = useSearchParams();
@@ -27,6 +29,9 @@ const Search = () => {
   const [communities, setCommunities] = useState<CommunitySummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [sort, setSort] = useState<Sort>('latest');
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const { isBlocked } = useSocial();
 
   useEffect(() => { setInput(q); }, [q]);
@@ -39,16 +44,29 @@ const Search = () => {
     setError('');
     Promise.all([
       api<PublicProfile[]>(`/api/profiles?q=${encodeURIComponent(q.startsWith('#') ? term : q)}`).catch(() => [] as PublicProfile[]),
-      api<{ posts: Post[]; communities: CommunitySummary[] }>(`/api/search?q=${encodeURIComponent(q)}`),
+      api<Found>(`/api/search?q=${encodeURIComponent(q)}&sort=${sort}`),
     ]).then(([users, found]) => {
       if (!active) return;
       setPeople(q.startsWith('#') ? [] : users);
       setPosts(found.posts);
+      setHasMore(found.hasMore);
       setCommunities(found.communities);
     }).catch(() => { if (active) setError('Search could not be loaded. Check your connection and try again.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [q]);
+  }, [q, sort]);
+
+  // The next 20 posts, added under the ones already showing.
+  const loadMore = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const found = await api<Found>(`/api/search?q=${encodeURIComponent(q)}&sort=${sort}&offset=${posts.length}`);
+      setPosts(previous => [...previous, ...found.posts.filter(post => !previous.some(row => row.id === post.id))]);
+      setHasMore(found.hasMore);
+    } catch { setError('More posts could not be loaded. Try again.'); }
+    finally { setLoadingMore(false); }
+  };
 
   const visiblePosts = posts.filter(post => !isBlocked(post.user_id));
   const empty = !loading && !error && q.replace(/^[#@]/, '').length >= 2 && !people.length && !visiblePosts.length && !communities.length;
@@ -101,8 +119,27 @@ const Search = () => {
               </section>
             )}
             {show('posts') && visiblePosts.length > 0 && (
-              <section className="overflow-hidden rounded-3xl border border-white/10 glass-soft divide-y divide-white/[0.06]">
-                {(tab === 'all' ? visiblePosts.slice(0, 8) : visiblePosts).map(post => <FeedCard key={post.id} post={post} />)}
+              <section>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+                  <h2 className="font-display text-sm font-semibold text-white/60">{q.startsWith('#') ? `Posts tagged ${q}` : 'Posts'}</h2>
+                  <div role="radiogroup" aria-label="Sort posts" className="flex rounded-full border border-white/10 p-0.5 text-xs">
+                    {(['latest', 'top'] as const).map(option => (
+                      <button key={option} type="button" role="radio" aria-checked={sort === option} onClick={() => setSort(option)}
+                        className={cn('rounded-full px-3 py-1 capitalize transition-colors', sort === option ? 'bg-lune-500/30 text-white' : 'text-white/50 hover:text-white')}>{option}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="overflow-hidden rounded-3xl border border-white/10 glass-soft divide-y divide-white/[0.06]">
+                  {(tab === 'all' ? visiblePosts.slice(0, 8) : visiblePosts).map(post => <FeedCard key={post.id} post={post} />)}
+                </div>
+                {tab === 'all' && (visiblePosts.length > 8 || hasMore) && (
+                  <button type="button" onClick={() => setTab('posts')} className="mt-2 w-full rounded-2xl border border-white/10 py-3 text-sm font-semibold text-lune-300 hover:bg-white/[0.04]">See all posts</button>
+                )}
+                {tab === 'posts' && hasMore && (
+                  <button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 py-3 text-sm font-semibold text-lune-300 hover:bg-white/[0.04] disabled:opacity-60">
+                    {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}{loadingMore ? 'Loading…' : 'Show more'}
+                  </button>
+                )}
               </section>
             )}
           </div>
