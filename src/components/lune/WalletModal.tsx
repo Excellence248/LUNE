@@ -1,27 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Wallet, Loader2, ExternalLink } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useWallet } from '@/context/WalletContext';
-import { getSolanaWallet, WalletName } from '@/lib/solana-wallet';
+import { isMobileBrowser, useInstalledWallets, walletAction, WALLETS as wallets, type WalletName } from '@/lib/solana-wallet';
 
 interface WalletModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const wallets: { name: WalletName; url: string }[] = [
-  { name: 'Phantom', url: 'https://phantom.com/download' },
-  { name: 'Solflare', url: 'https://www.solflare.com/download/' },
-];
-
 const WalletModal = ({ isOpen, onClose }: WalletModalProps) => {
   const { connectWallet, connecting, authError } = useWallet();
-  const [installed, setInstalled] = useState<WalletName[]>([]);
+  const installed = useInstalledWallets(isOpen);
   const [selected, setSelected] = useState<WalletName | null>(null);
-  useEffect(() => {
-    if (isOpen) setInstalled(wallets.filter(wallet => !!getSolanaWallet(wallet.name)).map(wallet => wallet.name));
-  }, [isOpen]);
 
   const connect = async (name: WalletName) => {
     setSelected(name);
@@ -55,7 +47,7 @@ const WalletModal = ({ isOpen, onClose }: WalletModalProps) => {
             </a>
           ))}
         </div>
-        {!installed.length && <p className="text-xs text-white/45">Wallet extensions may not be exposed inside this preview. Open the app as a full browser page with Phantom or Solflare installed, or use your wallet’s in-app browser.</p>}
+        {!installed.length && <p className='text-xs text-white/45'>{isMobileBrowser() ? 'On a phone, tap your wallet above to open Lune inside its app, then connect there.' : 'Install Phantom or Solflare in this browser, then reopen this window. Inside a preview window, open the app as a full browser page.'}</p>}
         {authError && <p role="alert" className="text-sm text-red-300 break-words">{authError}</p>}
         <p className="text-xs text-white/40">Your wallet address and public posts will be visible to everyone. Never share a seed phrase or private key.</p>
       </DialogContent>

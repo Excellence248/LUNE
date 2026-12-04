@@ -66,6 +66,26 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
   const busy = useRef(false);
   const { publish, posts } = useSocial();
   const { session, user, loading, authError, refreshProfile } = useWallet();
+  // The text of an unfinished post is kept on this device, so leaving the page or a refresh doesn't lose it.
+  const draftKey = user && !quote ? `lune:draft:${user.id}:${community ?? 'home'}` : null;
+  const draftReady = useRef<string | null>(null);
+  useEffect(() => {
+    draftReady.current = null;
+    if (!draftKey) return;
+    try {
+      const saved = localStorage.getItem(draftKey);
+      if (saved) setDrafts(current => (current.length === 1 && !current[0].content ? [{ ...current[0], content: saved }] : current));
+    } catch { /* storage unavailable: no draft */ }
+    draftReady.current = draftKey;
+  }, [draftKey]);
+  const firstText = drafts[0]?.content ?? '';
+  useEffect(() => {
+    if (!draftKey || draftReady.current !== draftKey) return;
+    const timer = window.setTimeout(() => {
+      try { if (firstText.trim()) localStorage.setItem(draftKey, firstText); else localStorage.removeItem(draftKey); } catch { /* ignore */ }
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, firstText]);
   const isFirstPost = !!user && !community && !hasPostedFirst(user.id) && !posts.some(post => post.user_id === user.id);
 
   const change = (key: number, patch: Partial<Draft>) => setDrafts(previous => previous.map(draft => draft.key === key ? { ...draft, ...patch } : draft));
@@ -118,6 +138,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
         onProgress: (done, total) => setProgress(total ? { done, total } : null),
         publishAt,
       });
+      try { if (draftKey) localStorage.removeItem(draftKey); } catch { /* ignore */ }
       setPoll(null);
       setSubscribersOnly(false);
       setWhen('');

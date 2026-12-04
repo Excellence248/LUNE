@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { api } from '@/lib/api';
-import { getSolanaWallet, type SolanaWallet, type WalletName } from '@/lib/solana-wallet';
+import { api, ApiError } from '@/lib/api';
+import { getSolanaWallet, walletErrorMessage, type SolanaWallet, type WalletName } from '@/lib/solana-wallet';
 import { authErrorMessage } from '@/lib/auth-errors';
 import { useSession } from '@/context/SessionContext';
 
@@ -67,8 +67,9 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
       await account.refreshProfile();
       setProvider(wallet);
     } catch (error) {
-      setWalletError(authErrorMessage(error));
-      throw error;
+      const message = error instanceof ApiError ? authErrorMessage(error) : walletErrorMessage(error);
+      setWalletError(message);
+      throw new Error(message);
     } finally {
       connectionInProgress.current = false;
       setConnecting(false);
@@ -96,6 +97,8 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
         await api('/api/me/wallet-link', { method: 'POST', body: { action: 'link', address, nonce, signature: toBase64(signature) } });
       }
       await account.refreshProfile();
+    } catch (error) {
+      throw new Error(error instanceof ApiError ? authErrorMessage(error) : walletErrorMessage(error));
     } finally {
       connectionInProgress.current = false;
       setConnecting(false);

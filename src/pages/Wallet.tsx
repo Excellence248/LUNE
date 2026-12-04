@@ -8,7 +8,7 @@ import { SummarySkeleton } from '@/components/lune/Skeletons';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useWallet } from '@/context/WalletContext';
 import { api } from '@/lib/api';
-import { getSolanaWallet, type WalletName } from '@/lib/solana-wallet';
+import { getSolanaWallet, useInstalledWallets, walletAction, WALLETS, type WalletName } from '@/lib/solana-wallet';
 import { cn } from '@/lib/utils';
 import { showError, showSuccess } from '@/utils/toast';
 
@@ -24,11 +24,6 @@ interface WalletData {
   purchases: Purchase[];
 }
 
-const WALLETS: { name: WalletName; url: string }[] = [
-  { name: 'Phantom', url: 'https://phantom.com/download' },
-  { name: 'Solflare', url: 'https://www.solflare.com/download/' },
-];
-
 const usd = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sol = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: value < 1 ? 4 : 2 });
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
@@ -36,19 +31,22 @@ const solscan = (kind: 'account' | 'tx', id: string) => `https://solscan.io/${ki
 const ago = (date: string) => `${formatDistanceToNowStrict(new Date(date))} ago`;
 
 /** Phantom / Solflare buttons that link a wallet to an email account. */
-const LinkButtons = ({ busy, onLink }: { busy: boolean; onLink: (name: WalletName) => void }) => (
+const LinkButtons = ({ busy, onLink }: { busy: boolean; onLink: (name: WalletName) => void }) => {
+  const installed = useInstalledWallets();
+  return (
   <div className="flex flex-wrap gap-2">
-    {WALLETS.map(wallet => getSolanaWallet(wallet.name) ? (
+    {WALLETS.map(wallet => installed.includes(wallet.name) ? (
       <button key={wallet.name} type="button" disabled={busy} onClick={() => onLink(wallet.name)} className="lune-btn h-10 px-4 text-sm">
         {busy ? <Loader2 size={15} className="animate-spin" /> : <WalletIcon size={15} />}Link {wallet.name}
       </button>
     ) : (
-      <a key={wallet.name} href={wallet.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 px-4 text-sm text-white/70 hover:border-lune-400/40 hover:text-white">
-        Get {wallet.name}<ExternalLink size={13} />
+      <a key={wallet.name} href={walletAction(wallet).href} target={walletAction(wallet).newTab ? "_blank" : undefined} rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 px-4 text-sm text-white/70 hover:border-lune-400/40 hover:text-white">
+        {walletAction(wallet).label}<ExternalLink size={13} />
       </a>
     ))}
   </div>
-);
+  );
+};
 
 const Wallet = () => {
   const { user, session, loading, linkWallet, connecting } = useWallet();

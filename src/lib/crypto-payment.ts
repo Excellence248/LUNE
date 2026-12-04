@@ -1,8 +1,9 @@
 import { api } from '@/lib/api';
-import { getSolanaWallet, type WalletName } from '@/lib/solana-wallet';
+import { getSolanaWallet, isMobileBrowser, walletErrorMessage, type WalletName } from '@/lib/solana-wallet';
 import type { BadgeTier } from '@/lib/badges';
 
-const RPC_URL = (import.meta.env.VITE_SOLANA_RPC_URL as string | undefined) || 'https://api.mainnet-beta.solana.com';
+/** Payments talk to the chain through Lune's own server: public RPC endpoints often refuse requests made straight from a web page. */
+const rpcUrl = () => `${window.location.origin}/api/solana/rpc`;
 
 /** Where a payment goes: made by the server, which also checks it on-chain afterwards. */
 interface Destination { reference: string; recipient: string; mint: string; amount: number; decimals: number }
@@ -19,13 +20,15 @@ const sendUsdc = async (
   confirm: (reference: string, signature: string) => Promise<{ status: string }>,
 ) => {
   const wallet = getSolanaWallet(walletName);
-  if (!wallet) throw new Error(`${walletName} wallet was not found. Install it or try the other wallet.`);
+  if (!wallet) throw new Error(isMobileBrowser() ? `${walletName} wasn’t found in this browser. Open Lune inside the ${walletName} app’s browser (menu → Browser), then pay from there.` : `${walletName} wasn’t found. Install it, reload this page, or try the other wallet.`);
 
   // Loaded on demand: these libraries are large and only needed at checkout.
   const [{ Connection, PublicKey, Transaction }, spl] = await Promise.all([import('@solana/web3.js'), import('@solana/spl-token')]);
 
   onStep('connecting');
-  await wallet.connect();
+  try {
+    if (!wallet.publicKey) await wallet.connect();
+  } catch (cause) { throw new Error(walletErrorMessage(cause)); }
   if (!wallet.publicKey) throw new Error('Wallet connection was cancelled.');
   const payer = new PublicKey(wallet.publicKey.toBase58());
 
@@ -35,7 +38,7 @@ const sendUsdc = async (
   const mint = new PublicKey(order.mint);
   const recipient = new PublicKey(order.recipient);
   if (recipient.equals(payer)) throw new Error('That’s your own wallet.');
-  const connection = new Connection(RPC_URL, 'confirmed');
+  const connection = new Connection(rpcUrl(), 'confirmed');
 
   const units = BigInt(Math.round(order.amount * 10 ** order.decimals));
   const from = spl.getAssociatedTokenAddressSync(mint, payer);
@@ -51,8 +54,12 @@ const sendUsdc = async (
   tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
 
   onStep('signing');
-  const signed = await (wallet as unknown as { signTransaction: (t: unknown) => Promise<{ serialize: () => Uint8Array }> }).signTransaction(tx);
-  const signature = await connection.sendRawTransaction(signed.serialize());
+  if (!wallet.signTransaction) throw new Error(`${walletName} can’t sign payments here. Update the wallet and try again.`);
+  let signature: string;
+  try {
+    const signed = await wallet.signTransaction(tx);
+    signature = await connection.sendRawTransaction(signed.serialize());
+  } catch (cause) { throw new Error(walletErrorMessage(cause)); }
 
   onStep('confirming');
   for (let attempt = 0; attempt < 30; attempt++) {
