@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Image as ImageIcon, Film, X, UserRound, Loader2, Plus, ListTree, BarChart3, CalendarClock, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ScheduledPosts, { localInputValue } from './ScheduledPosts';
+import DraftsList from './DraftsList';
+import { saveDraft } from '@/lib/drafts';
 import { QuoteCard } from './PostExtras';
 import type { Post } from '@/context/SocialContext';
 
@@ -275,10 +277,14 @@ const CreatePost = ({ community, onPosted, placeholder, quote, autoFocus }: { co
         <button type="button" disabled={posting || drafts.length >= MAX_PARTS} onClick={() => setDrafts(previous => [...previous, { key: nextKey.current++, content: '', images: [] }])} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs font-medium text-white/60 hover:border-lune-400/40 hover:text-white disabled:opacity-40">
           {isThread ? <Plus size={13} /> : <ListTree size={13} />}{isThread ? `Add another post (${drafts.length}/${MAX_PARTS})` : 'Make it a thread'}
         </button>
+        {user && !isThread && !quote && !posting && !!drafts[0]?.content.trim() && (
+          <button type="button" onClick={() => { if (saveDraft(user.id, drafts[0].content)) { change(drafts[0].key, { content: '' }); try { if (draftKey) localStorage.removeItem(draftKey); } catch { /* ignore */ } showSuccess('Saved to your drafts'); } }} className="ml-auto rounded-full px-3 py-1.5 text-xs font-medium text-white/60 hover:bg-white/[0.06] hover:text-white">Save draft</button>
+        )}
         <button onClick={() => void handlePost()} disabled={posting || !ready} className="lune-btn h-9 text-sm">
           {posting ? (progress && progress.total > 0 ? `Uploading ${progress.done}/${progress.total}…` : when ? 'Scheduling…' : 'Posting…') : when ? 'Schedule' : isThread ? 'Post thread' : 'Post'}
         </button>
       </div>
+      {!quote && user && <DraftsList userId={user.id} onUse={text => change(drafts[0].key, { content: text })} />}
       {!quote && <ScheduledPosts version={scheduledVersion} />}
     </div>
   );
