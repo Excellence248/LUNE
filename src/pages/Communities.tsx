@@ -27,7 +27,7 @@ const CommunityCard = ({ community }: { community: CommunitySummary }) => (
       {community.cover_url && <img src={community.cover_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
     </div>
     <div className="-mt-6 px-4 pb-4">
-      <CommunityAvatar community={community} className="h-12 w-12 text-lg ring-2 ring-[#0a0618]" />
+      <CommunityAvatar community={community} className="h-12 w-12 text-lg ring-2 ring-background" />
       <p className="mt-2 truncate font-display font-semibold text-white group-hover:text-lune-200">{community.name}</p>
       <p className="text-xs text-white/40">{community.member_count.toLocaleString()} {community.member_count === 1 ? 'member' : 'members'}{community.viewer_role ? ` · ${community.viewer_role === 'owner' ? 'You own this' : 'Joined'}` : ''}</p>
       {community.description && <p className="mt-2 line-clamp-2 text-sm text-white/55">{community.description}</p>}

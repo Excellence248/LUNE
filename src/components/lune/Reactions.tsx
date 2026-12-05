@@ -88,7 +88,7 @@ const ReactionButton = ({ likes, mine, disabled, signedIn, onReact }: Props) => 
         <>
           <div className="fixed inset-0 z-40" onPointerDown={() => setOpen(false)} />
           <div role="menu" aria-label="Reactions" onMouseEnter={() => { if (hover.current) clearTimeout(hover.current); }}
-            className="absolute bottom-full left-0 z-50 mb-1 flex gap-0.5 rounded-full border border-white/10 bg-[#1b1530]/95 px-1.5 py-1 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95">
+            className="absolute bottom-full left-0 z-50 mb-1 flex gap-0.5 rounded-full border border-white/10 bg-popover/95 px-1.5 py-1 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95">
             {REACTIONS.map(reaction => (
               <button key={reaction.kind} type="button" role="menuitem" aria-label={reaction.label} title={reaction.label}
                 onClick={() => pick(mine === reaction.kind ? null : reaction.kind)}

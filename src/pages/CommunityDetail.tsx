@@ -116,7 +116,7 @@ const CommunityView = ({ slug }: { slug: string }) => {
           </div>
           <div className="px-5 pb-5">
             <div className="-mt-9 flex items-end justify-between gap-3">
-              <CommunityAvatar community={community} className="h-[72px] w-[72px] text-2xl ring-4 ring-[#0a0618]" />
+              <CommunityAvatar community={community} className="h-[72px] w-[72px] text-2xl ring-4 ring-background" />
               <div className="flex items-center gap-2 pb-1">
                 {isOwner && <Button variant="outline" size="sm" onClick={() => setEditing(true)} className="rounded-full border-white/15 bg-transparent"><Pencil size={14} className="mr-1.5" />Edit</Button>}
                 {isOwner && <Button variant="outline" size="sm" disabled={working} onClick={askDelete} className="rounded-full border-red-400/30 bg-transparent text-red-300 hover:bg-red-400/10"><Trash2 size={14} className="mr-1.5" />Delete</Button>}

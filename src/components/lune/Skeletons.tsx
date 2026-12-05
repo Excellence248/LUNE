@@ -53,7 +53,7 @@ export const CardGridSkeleton = ({ count = 6, label = 'Loading communities' }: {
       <div key={index} className="overflow-hidden rounded-2xl border border-white/10 glass-soft">
         <div className="h-20 bg-white/[0.05]" />
         <div className="-mt-6 space-y-2.5 px-4 pb-4">
-          <div className="h-12 w-12 rounded-2xl bg-white/[0.09] ring-2 ring-[#0a0618]" />
+          <div className="h-12 w-12 rounded-2xl bg-white/[0.09] ring-2 ring-background" />
           <Bar className="h-3.5 w-2/3" />
           <Bar className="h-2.5 w-1/3" />
           <Bar className="h-2.5 w-full" />
@@ -68,7 +68,7 @@ export const HeaderSkeleton = ({ label = 'Loading profile' }: { label?: string }
   <Frame label={label} className="overflow-hidden rounded-3xl border border-white/10 glass-soft">
     <div className="h-32 bg-white/[0.05] sm:h-40" />
     <div className="space-y-3 px-5 pb-6">
-      <div className="-mt-9 h-[72px] w-[72px] rounded-full bg-white/[0.09] ring-4 ring-[#0a0618]" />
+      <div className="-mt-9 h-[72px] w-[72px] rounded-full bg-white/[0.09] ring-4 ring-background" />
       <Bar className="h-5 w-48" />
       <Bar className="h-3 w-32" />
       <Bar className="h-3 w-3/4" />
