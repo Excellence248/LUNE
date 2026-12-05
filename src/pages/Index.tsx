@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import Layout from '@/components/lune/Layout';
 import FeedCard from '@/components/lune/FeedCard';
 import CreatePost from '@/components/lune/CreatePost';
@@ -30,14 +30,6 @@ const PostSkeleton = () => (
 );
 
 const Index = () => {
-  // The "+" in the bottom bar sends people here with ?compose=1: put the cursor in the post box.
-  const [searchParams, setSearchParams] = useSearchParams();
-  useEffect(() => {
-    if (searchParams.get('compose') !== '1') return;
-    // Not cleared on re-render: removing ?compose=1 below re-runs this effect, and the focus must still happen.
-    window.setTimeout(() => { document.getElementById('composer-box')?.focus(); }, 400);
-    setSearchParams({}, { replace: true });
-  }, [searchParams, setSearchParams]);
   const { posts: allPosts, refreshFeed, loading, feedError, liveStatus, hasMore, loadMore, loadingMore, isFollowing } = useSocial();
   const [tab, setTab] = useState<'all' | 'following'>('all');
   const sentinel = useRef<HTMLDivElement>(null);

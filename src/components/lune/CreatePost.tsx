@@ -44,7 +44,7 @@ const VideoThumb = ({ file, disabled, onRemove }: { file: File; disabled: boolea
 };
 
 /** Composer for the home feed and for communities. Up to 10 pictures per post; "Add another post" makes a thread. */
-const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: string; onPosted?: () => void; placeholder?: string; quote?: Post }) => {
+const CreatePost = ({ community, onPosted, placeholder, quote, autoFocus }: { community?: string; onPosted?: () => void; placeholder?: string; quote?: Post; autoFocus?: boolean }) => {
   // A poll on the first post: 2–4 options and how long it runs.
   const [poll, setPoll] = useState<{ options: string[]; hours: number } | null>(null);
   // Scheduling: a local date-time from the picker (empty: post now), and a bump that refreshes the list.
@@ -201,7 +201,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
               {isThread && <button type="button" disabled={posting} onClick={() => setDrafts(previous => previous.filter(row => row.key !== draft.key))} aria-label={`Remove post ${index + 1}`} className="text-xs text-white/35 hover:text-red-300">Remove</button>}
             </div>
             <textarea
-              id={index === 0 && !community && !quote ? 'composer-box' : undefined}
+              autoFocus={autoFocus && index === 0}
               aria-label={index === 0 ? 'Write a public post' : `Write post ${index + 1} of the thread`}
               value={draft.content}
               disabled={posting}

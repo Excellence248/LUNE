@@ -2,7 +2,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Home, Search, Plus, MessageCircle, User } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import CreatePost from '@/components/lune/CreatePost';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
 import { useUnreadMessages } from '@/hooks/useUnreadMessages';
@@ -50,12 +52,8 @@ const BottomNav = () => {
   const unreadMessages = useUnreadMessages();
   const hidden = useHideOnScroll(location.pathname);
   const wrapper = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
-  // The "+" opens the post box: on Home it just focuses it, anywhere else it goes Home with the box ready.
-  const compose = () => {
-    if (location.pathname === '/') { window.scrollTo({ top: 0, behavior: 'smooth' }); document.getElementById('composer-box')?.focus({ preventScroll: true }); }
-    else navigate('/?compose=1');
-  };
+  // The "+" opens a post box right where you are, on any page: no scrolling back to the top of Home.
+  const [composing, setComposing] = useState(false);
 
   // While hidden the bar must not be reachable by keyboard or screen reader either.
   useEffect(() => { wrapper.current?.toggleAttribute('inert', hidden); }, [hidden]);
@@ -78,7 +76,8 @@ const BottomNav = () => {
           if (!item) {
             return (
               <div key="compose" className="relative flex justify-center">
-                <button type="button" onClick={compose} aria-label="Write a post" className="absolute -top-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-lune-400 to-lune-600 text-snow shadow-[0_0_0_4px_hsl(var(--background)),0_12px_30px_-6px_hsl(271_91%_60%/0.85)] transition-transform active:scale-95">
+                <span aria-hidden className="pointer-events-none absolute -top-6 h-14 w-14 rounded-full bg-lune-400/60 blur-md motion-safe:animate-pulse" />
+                <button type="button" onClick={() => setComposing(true)} aria-label="Write a post" className="absolute -top-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-lune-400 to-lune-600 text-snow shadow-[0_0_0_4px_hsl(var(--background)),0_12px_30px_-6px_hsl(271_91%_60%/0.85)] transition-transform active:scale-95">
                   <Plus size={26} strokeWidth={2.4} />
                 </button>
               </div>
@@ -121,6 +120,13 @@ const BottomNav = () => {
           );
         })}
       </nav>
+      <Sheet open={composing} onOpenChange={setComposing}>
+        <SheetContent side="bottom" className="pointer-events-auto max-h-[92dvh] overflow-y-auto rounded-t-3xl border-white/10 glass-strong p-0 pb-[env(safe-area-inset-bottom)]">
+          <SheetTitle className="px-5 pt-5 font-display text-lg">New post</SheetTitle>
+          <SheetDescription className="sr-only">Write a post and share it with Lune.</SheetDescription>
+          {composing && <CreatePost autoFocus onPosted={() => setComposing(false)} />}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 };
