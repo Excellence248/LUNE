@@ -12,6 +12,7 @@ import type { AccountUser } from '@/context/SessionContext';
 import { api, orNull } from '@/lib/api';
 import { MOON_AVATARS } from '@/lib/moon-avatars';
 import { INTERESTS, getInterests, hasDefaultUsername, isGeneratedUsername, markOnboardingDone, markPostedFirst, setInterests as saveInterests } from '@/lib/onboarding';
+import VerifiedBadge from '@/components/lune/VerifiedBadge';
 import { showError } from '@/utils/toast';
 
 const STEPS = [
@@ -20,6 +21,14 @@ const STEPS = [
   { title: 'Find your people', description: 'Follow a few accounts so your feed has something in it.' },
   { title: 'Say hello', description: 'Your first post is the easiest one. Make it count, or keep it short.' },
 ] as const;
+
+/** The accounts every new member already follows, shown first so it feels like meeting the team, not a surprise. */
+const TEAM: { username: string; blurb: string }[] = [
+  { username: 'Excel', blurb: 'Founder of Lune' },
+  { username: 'SammySwago', blurb: 'Founder of Lune' },
+  { username: 'bosedetemilade075', blurb: 'Part of the Lune family' },
+];
+const isTeam = (username: string) => TEAM.some(member => member.username.toLowerCase() === username.toLowerCase());
 
 type Availability = 'idle' | 'invalid' | 'checking' | 'available' | 'taken' | 'unknown';
 
@@ -59,6 +68,8 @@ const WelcomeFlow = ({ user }: { user: AccountUser }) => {
   const [peopleError, setPeopleError] = useState(false);
   const [busyIds, setBusyIds] = useState<string[]>([]);
 
+  const [team, setTeam] = useState<PublicProfile[]>([]);
+
   // step 3
   const [post, setPost] = useState('');
   const [posting, setPosting] = useState(false);
@@ -79,6 +90,14 @@ const WelcomeFlow = ({ user }: { user: AccountUser }) => {
   }, [username, user.username, user.id]);
 
   useEffect(() => {
+    if (step !== 2 || team.length) return;
+    let active = true;
+    Promise.all(TEAM.map(member => orNull(api<PublicProfile>(`/api/profiles/${encodeURIComponent(member.username)}`)).catch(() => null)))
+      .then(found => { if (active) setTeam(found.filter((profile): profile is PublicProfile => !!profile && profile.id !== user.id)); });
+    return () => { active = false; };
+  }, [step, team.length, user.id]);
+
+  useEffect(() => {
     if (step !== 2 || people) return;
     let active = true;
     api<PublicProfile[]>('/api/profiles?limit=40').then(data => ({ data, loadError: false }), () => ({ data: [] as PublicProfile[], loadError: true })).then(({ data, loadError }) => {
@@ -86,7 +105,7 @@ const WelcomeFlow = ({ user }: { user: AccountUser }) => {
       if (loadError) { setPeopleError(true); setPeople([]); return; }
       const wanted = interests.map(item => item.toLowerCase());
       const score = (profile: PublicProfile) => wanted.filter(item => `${profile.bio} ${profile.username}`.toLowerCase().includes(item)).length * 2 + (profile.avatar_url ? 0.5 : 0) + (profile.bio ? 0.5 : 0);
-      setPeople((data || []).filter(profile => !isGeneratedUsername(profile.username)).sort((a, b) => score(b) - score(a)).slice(0, 8));
+      setPeople((data || []).filter(profile => !isGeneratedUsername(profile.username) && !isTeam(profile.username)).sort((a, b) => score(b) - score(a)).slice(0, 8));
     });
     return () => { active = false; };
   }, [step, people, user.id, interests]);
@@ -223,6 +242,28 @@ const WelcomeFlow = ({ user }: { user: AccountUser }) => {
 
       {step === 2 && (
         <div className="space-y-5">
+          {team.length > 0 && (
+            <section aria-label="Meet the Lune team" className="rounded-2xl border border-lune-400/25 bg-lune-500/[0.07] p-3">
+              <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-lune-200">Meet the team</p>
+              <p className="px-2 pb-2 text-xs text-white/50">You’re already following them, so you’ll see their news first. Unfollow any time.</p>
+              <ul className="space-y-1">
+                {team.map(person => {
+                  const following = isFollowing(person.id);
+                  const busy = busyIds.includes(person.id);
+                  const blurb = TEAM.find(member => member.username.toLowerCase() === person.username.toLowerCase())?.blurb;
+                  return (
+                    <li key={person.id} className="flex items-center gap-3 rounded-xl p-2">
+                      <Avatar className="h-11 w-11 shrink-0 ring-1 ring-white/10"><AvatarImage src={person.avatar_url} className="object-cover" /><AvatarFallback className="bg-lune-900 text-sm text-lune-200">{person.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
+                      <div className="min-w-0 flex-1"><p className="flex items-center gap-1 truncate text-sm font-semibold">{person.display_name || person.username}<VerifiedBadge username={person.username} /></p><p className="truncate text-xs text-white/50">@{person.username}</p><p className="truncate text-xs text-lune-200/80">{blurb}</p></div>
+                      <Button size="sm" variant={following ? 'outline' : 'default'} disabled={busy} onClick={() => void toggleFollow(person.id)} className={`shrink-0 rounded-full ${following ? 'border-white/15 bg-transparent' : 'bg-lune-500 hover:bg-lune-600'}`}>
+                        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : following ? <><UserCheck className="mr-1.5 h-4 w-4" /> Following</> : <><UserPlus className="mr-1.5 h-4 w-4" /> Follow</>}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
           {people === null ? (
             <div role="status" aria-label="Loading suggestions" className="space-y-3">{[0, 1, 2].map(item => <div key={item} className="flex animate-pulse items-center gap-3"><div className="h-11 w-11 rounded-full glass-soft" /><div className="flex-1 space-y-2"><div className="h-3 w-28 rounded-full glass-soft" /><div className="h-3 w-44 rounded-full glass-soft" /></div></div>)}</div>
           ) : people.length === 0 ? (
