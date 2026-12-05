@@ -30,6 +30,7 @@ import { useVisualViewport } from '@/hooks/useVisualViewport';
 import { useVoiceRecorder, type Recording } from '@/hooks/useVoiceRecorder';
 import { ApiError, api, uploadChatImage, uploadVoice } from '@/lib/api';
 import { DEFAULT_CHAT_PRESET, DOODLES_URL, backgroundCss, useAppearance, useIsPortrait } from '@/lib/appearance';
+import { useThemeChoice } from '@/lib/theme';
 import { displayNameOf } from '@/lib/names';
 import { cn } from '@/lib/utils';
 import { gesture, useSwipeTabs } from '@/lib/gestures';
@@ -113,10 +114,13 @@ const Ticks = ({ read, className }: { read: boolean; className?: string }) =>
 const ChatWallpaper = () => {
   const { chat, chatDim, doodles } = useAppearance();
   const portrait = useIsPortrait();
-  const css = backgroundCss(chat, DEFAULT_CHAT_PRESET, portrait);
+  const { shown } = useThemeChoice();
+  // In light mode the standard wallpaper is a soft lilac sky instead of the night scene (a picture you chose is kept).
+  const lightSky = shown === 'light' && chat.kind === 'default';
+  const css = lightSky ? 'linear-gradient(160deg, #efe8ff 0%, #f7f4ff 50%, #e8eeff 100%)' : backgroundCss(chat, DEFAULT_CHAT_PRESET, portrait);
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ background: css ?? undefined }}>
-      <div className="absolute inset-0 bg-black" style={{ opacity: chat.kind === 'default' ? 0.18 : chatDim }} />
+      {!lightSky && <div className="absolute inset-0 bg-black" style={{ opacity: chat.kind === 'default' ? 0.18 : chatDim }} />}
       {doodles && <div className="absolute inset-0 opacity-[0.075]" style={{ backgroundImage: `url(${DOODLES_URL})`, backgroundSize: '360px 360px' }} />}
     </div>
   );
@@ -1544,7 +1548,7 @@ const MobileChatShell = ({ children }: { children: ReactNode }) => {
     return () => { root.style.overflow = before; };
   }, []);
   return createPortal(
-    <div className="lune-dark fixed inset-x-0 z-[60] flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)]" style={{ top: box.top, height: box.height }}>
+    <div className="fixed inset-x-0 z-[60] flex flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)]" style={{ top: box.top, height: box.height }}>
       <ChatWallpaper />{children}
     </div>,
     document.body,
@@ -1633,9 +1637,9 @@ const MessagesView = ({ username, groupId, myId }: { username?: string; groupId?
   );
 
   return (
-    <div className="lune-dark relative isolate mx-auto grid h-[calc(100dvh-10rem)] min-h-[30rem] max-w-6xl grid-cols-[minmax(0,1fr)] overflow-hidden rounded-3xl border border-white/15 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] md:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="chat-shell relative isolate mx-auto grid h-[calc(100dvh-10rem)] min-h-[30rem] max-w-6xl grid-cols-[minmax(0,1fr)] overflow-hidden rounded-3xl border border-white/15 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] md:grid-cols-[22rem_minmax(0,1fr)]">
       <ChatWallpaper />
-      <aside className={cn('relative z-10 flex min-h-0 min-w-0 flex-col border-white/10 bg-[rgba(12,8,24,0.55)] backdrop-blur-2xl md:border-r', showThread && 'hidden md:flex')}>
+      <aside className={cn('chat-aside relative z-10 flex min-h-0 min-w-0 flex-col border-white/10 bg-[rgba(12,8,24,0.55)] backdrop-blur-2xl md:border-r', showThread && 'hidden md:flex')}>
         <ConversationList conversations={conversations} groups={groups} groupsAvailable={groupsAvailable} loading={listLoading} error={listError} activeUsername={username} activeGroupId={groupId} myId={myId} onRetry={() => void loadList()} />
       </aside>
       {showThread && isMobile
