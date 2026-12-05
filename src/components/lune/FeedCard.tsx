@@ -72,7 +72,17 @@ const shortAgo = (date: string) =>
     .replace(/ months?/, 'mo')
     .replace(/ years?/, 'y');
 
-const ActionButton = ({
+interface ActionButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> {
+  icon: React.ElementType;
+  count?: number;
+  active?: boolean;
+  tone: 'lune' | 'up' | 'pink' | 'amber';
+  label: string;
+  onClick?: () => void;
+  fill?: boolean;
+}
+
+const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProps>(({
   icon: Icon,
   count,
   active,
@@ -81,16 +91,8 @@ const ActionButton = ({
   disabled,
   onClick,
   fill,
-}: {
-  icon: React.ElementType;
-  count?: number;
-  active?: boolean;
-  tone: 'lune' | 'up' | 'pink' | 'amber';
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-  fill?: boolean;
-}) => {
+  ...rest
+}, ref) => {
   const tones = {
     lune: ['text-lune-300', 'group-hover/btn:text-lune-300', 'group-hover/btn:bg-lune-400/10', 'bg-lune-400/10'],
     up: ['text-emerald-400', 'group-hover/btn:text-emerald-400', 'group-hover/btn:bg-emerald-400/10', 'bg-emerald-400/10'],
@@ -99,6 +101,8 @@ const ActionButton = ({
   }[tone];
   return (
     <button
+      ref={ref}
+      {...rest}
       disabled={disabled}
       title={label}
       aria-label={label}
@@ -116,7 +120,8 @@ const ActionButton = ({
       {count !== undefined && <span className="text-xs font-medium tabular-nums min-w-[1ch]">{count > 0 ? count : ''}</span>}
     </button>
   );
-};
+});
+ActionButton.displayName = 'ActionButton';
 
 const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardProps) => {
   const navigate = useNavigate();
@@ -450,8 +455,10 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
             </div>
           )}
 
+          {/* Reply, repost or quote, like and views on the left; save and tip apart on the right, so a tap on like can't land on them. */}
           {!post.locked && (
-          <div className={cn('flex items-center justify-between max-w-md', hasMedia ? 'mt-3 rounded-full bg-white/[0.05] px-2 ring-1 ring-white/10' : 'mt-2.5 -ml-2')}>
+          <div className={cn('flex items-center max-w-md', hasMedia ? 'mt-3 rounded-full bg-white/[0.05] px-2 ring-1 ring-white/10' : 'mt-2.5 -ml-2')}>
+            <div className="flex items-center gap-2.5 sm:gap-3">
             <ActionButton
               icon={MessageCircle}
               tone="lune"
@@ -460,23 +467,22 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
               active={showComments}
               onClick={() => setShowComments(!showComments)}
             />
-            <ActionButton
-              icon={Repeat2}
-              tone="up"
-              label={!currentUser ? 'Log in to repost' : isReposted ? 'Undo repost' : 'Repost'}
-              count={post.reposts?.length || 0}
-              active={isReposted}
-              disabled={!currentUser || pending}
-              onClick={() => handleReaction('repost')}
-            />
-            <ActionButton
-              icon={Quote}
-              tone="up"
-              label={!currentUser ? 'Log in to quote' : 'Quote this post'}
-              count={post.quote_count || 0}
-              disabled={!currentUser}
-              onClick={() => setQuoting(true)}
-            />
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <ActionButton
+                  icon={Repeat2}
+                  tone="up"
+                  label={!currentUser ? 'Log in to repost' : isReposted ? 'Reposted. Open repost options' : 'Repost or quote'}
+                  count={(post.reposts?.length || 0) + (post.quote_count || 0)}
+                  active={isReposted}
+                  disabled={!currentUser || pending}
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={() => void handleReaction('repost')}><Repeat2 className="mr-2 h-4 w-4" />{isReposted ? 'Undo repost' : 'Repost'}{!!post.reposts?.length && <span className="ml-auto pl-4 text-xs text-white/40">{post.reposts.length}</span>}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setQuoting(true)}><Quote className="mr-2 h-4 w-4" />Quote post{!!post.quote_count && <span className="ml-auto pl-4 text-xs text-white/40">{post.quote_count}</span>}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <ReactionButton likes={post.likes || []} mine={myReaction} signedIn={!!currentUser} disabled={!currentUser || pending} onReact={kind => void react(kind)} />
             {post.views !== undefined && (
               <span title={`${post.views.toLocaleString()} views`} aria-label={`${post.views.toLocaleString()} views`} className="flex items-center gap-1 text-white/40">
@@ -484,6 +490,8 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                 <span className="text-xs font-medium tabular-nums">{post.views > 0 ? compactCount(post.views) : ''}</span>
               </span>
             )}
+            </div>
+            <div className="ml-auto flex items-center gap-1 pl-3 sm:gap-2">
             {currentUser && (
               <ActionButton
                 icon={Bookmark}
@@ -495,6 +503,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
               />
             )}
             {!isOwnPost && <ActionButton icon={Coins} tone="amber" label={currentUser ? `Tip @${displayUsername || 'author'} in USDC` : 'Log in to tip'} disabled={!currentUser} onClick={() => setIsTipOpen(true)} />}
+            </div>
           </div>
           )}
 
