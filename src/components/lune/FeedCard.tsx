@@ -169,6 +169,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
     replies: [...(fullReplies ?? sourcePost.replies ?? []), ...savedReplies.filter(reply => !(fullReplies ?? sourcePost.replies)?.some(row => row.id === reply.id))]
       .filter(reply => !isBlocked(reply.user_id) && !muted.hides(reply)),
   };
+  const hasMedia = !post.locked && !!(post.images?.length || post.image_url || post.video_url);
   const myLike = currentUser ? post.likes?.find(l => l.user_id === currentUser.id) : undefined;
   const myReaction: PostReaction | null = myLike ? myLike.kind ?? 'like' : null;
   const isReposted = currentUser ? post.reposts?.some(r => r.user_id === currentUser.id) : false;
@@ -433,7 +434,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
           <ImageGrid images={post.images?.length ? post.images : post.image_url ? [post.image_url] : []} />
           {post.video_url && (
             <video src={post.video_url} controls playsInline preload="metadata" onClick={e => e.stopPropagation()}
-              className="mt-3 max-h-[480px] w-full rounded-2xl border border-white/10 bg-black" aria-label="Video" />
+              className="mt-3 max-h-[480px] w-full rounded-3xl border border-white/10 bg-black shadow-[0_18px_40px_-22px_rgba(0,0,0,0.85)]" aria-label="Video" />
           )}
           {!editing && !post.images?.length && !post.image_url && !post.video_url && !post.quote && !post.poll && (() => {
             const link = firstLink(edited?.content ?? body);
@@ -450,7 +451,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
           )}
 
           {!post.locked && (
-          <div className="mt-2.5 -ml-2 flex items-center justify-between max-w-md">
+          <div className={cn('flex items-center justify-between max-w-md', hasMedia ? 'mt-3 rounded-full bg-white/[0.05] px-2 ring-1 ring-white/10' : 'mt-2.5 -ml-2')}>
             <ActionButton
               icon={MessageCircle}
               tone="lune"

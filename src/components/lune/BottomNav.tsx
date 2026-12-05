@@ -1,18 +1,20 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Home, Users, Bell, MessageCircle, User } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Home, Search, Plus, MessageCircle, User } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
-import { useSocial } from '@/context/SocialContext';
 import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 
-const items = [
-  { icon: Home, label: 'Feed', path: '/' },
-  { icon: Users, label: 'Communities', path: '/communities' },
+// Two tabs, a raised "+" to write a post, then two more. Activity is the bell at the top; Communities, Wallet and the
+// rest are in the menu behind your picture.
+const left = [
+  { icon: Home, label: 'Home', path: '/' },
+  { icon: Search, label: 'Search', path: '/search' },
+];
+const right = [
   { icon: MessageCircle, label: 'Messages', path: '/messages' },
-  { icon: Bell, label: 'Activity', path: '/notifications' },
   { icon: User, label: 'Profile', path: '/profile' },
 ];
 
@@ -45,10 +47,15 @@ const useHideOnScroll = (resetKey: string) => {
 
 const BottomNav = () => {
   const location = useLocation();
-  const { unreadCount } = useSocial();
   const unreadMessages = useUnreadMessages();
   const hidden = useHideOnScroll(location.pathname);
   const wrapper = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  // The "+" opens the post box: on Home it just focuses it, anywhere else it goes Home with the box ready.
+  const compose = () => {
+    if (location.pathname === '/') { window.scrollTo({ top: 0, behavior: 'smooth' }); document.getElementById('composer-box')?.focus({ preventScroll: true }); }
+    else navigate('/?compose=1');
+  };
 
   // While hidden the bar must not be reachable by keyboard or screen reader either.
   useEffect(() => { wrapper.current?.toggleAttribute('inert', hidden); }, [hidden]);
@@ -65,9 +72,18 @@ const BottomNav = () => {
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background via-background/80 to-transparent" />
       <nav
         aria-label="Primary"
-        className="relative mx-auto mb-[max(12px,env(safe-area-inset-bottom))] w-[calc(100%-24px)] max-w-md h-16 rounded-[1.75rem] glass grid grid-cols-5 px-1.5 pointer-events-auto"
+        className="relative mx-auto mb-[max(12px,env(safe-area-inset-bottom))] w-[calc(100%-24px)] max-w-md h-16 rounded-[1.75rem] glass grid grid-cols-5 px-1.5 pointer-events-auto overflow-visible"
       >
-        {items.map(item => {
+        {[...left, null, ...right].map(item => {
+          if (!item) {
+            return (
+              <div key="compose" className="relative flex justify-center">
+                <button type="button" onClick={compose} aria-label="Write a post" className="absolute -top-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-lune-400 to-lune-600 text-snow shadow-[0_0_0_4px_hsl(var(--background)),0_12px_30px_-6px_hsl(271_91%_60%/0.85)] transition-transform active:scale-95">
+                  <Plus size={26} strokeWidth={2.4} />
+                </button>
+              </div>
+            );
+          }
           const isActive = item.path === '/' ? location.pathname === '/' : location.pathname === item.path || location.pathname.startsWith(item.path + '/');
           return (
             <Link
@@ -91,9 +107,6 @@ const BottomNav = () => {
                 />
                 {item.path === '/messages' && unreadMessages > 0 && (
                   <span aria-label={unreadMessages + ' unread'} className='absolute -top-1.5 -right-2.5 min-w-[1rem] rounded-full bg-lune-500 px-1 text-center text-[10px] font-semibold leading-4 text-snow'>{unreadMessages > 99 ? '99+' : unreadMessages}</span>
-                )}
-                {item.path === '/notifications' && unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-lune-400 ring-2 ring-[hsl(260_35%_7%)]" />
                 )}
               </span>
               <span

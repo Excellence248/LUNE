@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HeaderSkeleton, PostListSkeleton } from '@/components/lune/Skeletons';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Loader2, UserRound, Wallet } from 'lucide-react';
+import { ArrowUpRight, ImageIcon, LayoutGrid, Loader2, MessageCircle, Repeat2, UserRound, Wallet } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
 import ProfileHero from '@/components/lune/ProfileHero';
 import FollowList, { type FollowKind } from '@/components/lune/FollowList';
@@ -70,11 +70,11 @@ const Profile = () => {
             <Tabs defaultValue="posts">
               <div className="border-b border-white/10 px-5 pt-5 md:px-6">
                 <h2 className="mb-4 font-display text-lg font-semibold">Your activity</h2>
-                <TabsList className="h-auto gap-6 rounded-none bg-transparent p-0">
-                  <TabsTrigger value="posts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Posts</TabsTrigger>
-                  <TabsTrigger value="replies" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Replies</TabsTrigger>
-              <TabsTrigger value="media" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Media</TabsTrigger>
-              <TabsTrigger value="reposts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none">Reposts</TabsTrigger>
+                <TabsList className="h-auto max-w-full justify-start gap-4 overflow-x-auto rounded-none bg-transparent p-0 sm:gap-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <TabsTrigger value="posts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><LayoutGrid size={15} className="mr-1.5" aria-hidden />Posts</TabsTrigger>
+                  <TabsTrigger value="replies" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><MessageCircle size={15} className="mr-1.5" aria-hidden />Replies</TabsTrigger>
+              <TabsTrigger value="media" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><ImageIcon size={15} className="mr-1.5" aria-hidden />Media</TabsTrigger>
+              <TabsTrigger value="reposts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><Repeat2 size={15} className="mr-1.5" aria-hidden />Reposts</TabsTrigger>
                 </TabsList>
               </div>
               <TabsContent value="posts" className="mt-0"><ProfileActivity key={`${user.id}-posts`} user={user} kind="posts" /></TabsContent>

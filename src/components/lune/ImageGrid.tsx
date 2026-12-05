@@ -62,7 +62,7 @@ const ImageGrid = ({ images }: { images: string[] }) => {
   const layout = images.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
   return (
     <>
-      <div className={cn('mt-3 grid max-w-xl gap-0.5 overflow-hidden rounded-2xl border border-white/[0.08]', layout)}>
+      <div className={cn('mt-3 grid max-w-xl gap-1 overflow-hidden rounded-3xl border border-white/[0.08] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.85)]', layout)}>
         {shown.map((src, index) => (
           <button
             key={src}

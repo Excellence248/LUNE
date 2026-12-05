@@ -201,6 +201,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote }: { community?: s
               {isThread && <button type="button" disabled={posting} onClick={() => setDrafts(previous => previous.filter(row => row.key !== draft.key))} aria-label={`Remove post ${index + 1}`} className="text-xs text-white/35 hover:text-red-300">Remove</button>}
             </div>
             <textarea
+              id={index === 0 && !community && !quote ? 'composer-box' : undefined}
               aria-label={index === 0 ? 'Write a public post' : `Write post ${index + 1} of the thread`}
               value={draft.content}
               disabled={posting}

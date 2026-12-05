@@ -53,14 +53,15 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
 
     <div className="px-4 md:px-10 max-w-4xl -mt-14 md:-mt-16 relative z-10">
       <div className="flex items-end justify-between gap-4">
-        <Avatar className="w-28 h-28 md:w-32 md:h-32 ring-4 ring-background shadow-[0_0_0_6px_hsl(271_91%_65%/0.25),0_20px_50px_-10px_rgba(0,0,0,0.8)]">
+        <Avatar className="h-28 w-28 rounded-[2rem] ring-4 ring-background shadow-[0_0_0_6px_hsl(271_91%_65%/0.25),0_20px_50px_-10px_rgba(0,0,0,0.8)] md:h-32 md:w-32">
           <AvatarImage src={avatarUrl} className="object-cover" />
-          <AvatarFallback className="bg-gradient-to-br from-lune-400 to-lune-800 text-4xl font-display font-bold text-snow">
+          <AvatarFallback className="rounded-[2rem] bg-gradient-to-br from-lune-400 to-lune-800 text-4xl font-display font-bold text-snow">
             {name?.[0]?.toUpperCase() || 'U'}
           </AvatarFallback>
         </Avatar>
-        {actions && <div className="flex flex-wrap justify-end gap-2 pb-2">{actions}</div>}
       </div>
+      {/* One set of buttons: under the name on a phone, beside the picture on a wide screen. */}
+      {actions && <div className="mt-4 flex flex-wrap gap-2 max-md:[&_a]:h-9 max-md:[&_button]:h-9 max-md:[&_button]:px-3 max-md:[&_button]:text-[13px] md:absolute md:right-10 md:top-20 md:mt-0 md:justify-end">{actions}</div>}
 
       <div className="mt-4 space-y-3">
         <div>
@@ -75,11 +76,11 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
           </p>
         )}
         {stats && (
-          <dl className="grid max-w-xl grid-cols-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] text-sm sm:grid-cols-5" aria-label="Profile stats">
+          <dl className="grid max-w-xl grid-cols-5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] text-sm shadow-[0_14px_36px_-22px_rgba(0,0,0,0.8)]" aria-label="Profile stats">
             {STATS.map(stat => {
               const body = (
                 <>
-                  <dt className="order-2 text-xs text-white/50">{stat.label}</dt>
+                  <dt className="order-2 text-[11px] text-white/50 sm:text-xs">{stat.label}</dt>
                   <dd className="font-display text-lg font-semibold tabular-nums text-white">{formatCount(stats[stat.key])}</dd>
                 </>
               );
@@ -87,12 +88,12 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
                 const kind = stat.key;
                 return (
                   <button key={stat.key} type="button" onClick={() => onOpenFollows(kind)} aria-label={`See ${stat.label.toLowerCase()}`}
-                    className="flex flex-col items-center px-2 py-3 hover:bg-lune-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lune-400">
+                    className="flex flex-col items-center px-1 py-3 sm:px-2 hover:bg-lune-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lune-400">
                     {body}
                   </button>
                 );
               }
-              return <div key={stat.key} className="flex flex-col items-center px-2 py-3" title={stat.title}>{body}</div>;
+              return <div key={stat.key} className="flex flex-col items-center px-1 py-3 sm:px-2" title={stat.title}>{body}</div>;
             })}
           </dl>
         )}

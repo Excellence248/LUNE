@@ -124,7 +124,7 @@ const PeopleSearch = () => {
     <>
       <div className="ml-2 hidden min-w-0 flex-1 sm:block sm:max-w-md lg:ml-0"><SearchField /></div>
       <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
-        <DialogTrigger asChild><Button variant="ghost" size="icon" className="shrink-0 rounded-full text-white/60 sm:hidden" aria-label="Search people"><Search size={19} /></Button></DialogTrigger>
+        <DialogTrigger asChild><Button variant="ghost" size="icon" className="ml-auto h-11 w-11 shrink-0 rounded-full bg-white/[0.08] text-white ring-1 ring-white/10 sm:hidden" aria-label="Search people"><Search size={19} /></Button></DialogTrigger>
         <DialogContent className="top-[20%] overflow-visible rounded-3xl border-white/10 glass-strong text-white">
           <DialogHeader><DialogTitle>Find people</DialogTitle><DialogDescription>Search for an account by username.</DialogDescription></DialogHeader>
           <SearchField autoFocus onNavigate={() => setMobileOpen(false)} />

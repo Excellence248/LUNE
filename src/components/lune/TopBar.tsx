@@ -25,6 +25,8 @@ import { showError } from '@/utils/toast';
 
 const iconBtn =
   'relative h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.06] transition-colors';
+// The round glass buttons for Search and Activity on a phone.
+const roundBtn = 'max-lg:h-11 max-lg:w-11 max-lg:bg-white/[0.08] max-lg:ring-1 max-lg:ring-white/10 max-lg:text-white';
 
 const TopBar = () => {
   const navigate = useNavigate();
@@ -39,9 +41,23 @@ const TopBar = () => {
       <div className="flex items-center gap-2 lg:gap-4 flex-1 min-w-0">
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
-            <button className={`${iconBtn} lg:hidden`} aria-label="Open menu">
-              <Menu size={20} />
-            </button>
+            {isAuthenticated && user ? (
+              // On a phone your picture and name are the way into the menu, like a profile header.
+              <button className="flex min-w-0 items-center gap-2.5 rounded-full py-1 pr-2 text-left lg:hidden" aria-label="Open menu">
+                <Avatar className="h-11 w-11 shrink-0 ring-2 ring-lune-400/40 shadow-[0_0_18px_-2px_hsl(271_91%_65%/0.6)]">
+                  <AvatarImage src={user.avatar} className="object-cover" />
+                  <AvatarFallback className="bg-gradient-to-br from-lune-500 to-lune-800 text-snow text-sm font-semibold">{displayName[0]?.toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate font-display text-[15px] font-semibold text-white">{displayName}</span>
+                  <span className="block truncate text-xs text-white/50">@{user.username}</span>
+                </span>
+              </button>
+            ) : (
+              <button className={`${iconBtn} lg:hidden`} aria-label="Open menu">
+                <Menu size={20} />
+              </button>
+            )}
           </SheetTrigger>
           <SheetContent side="left" className="p-0 w-72 glass-strong border-white/10">
             <SheetTitle className="sr-only">Navigation</SheetTitle>
@@ -49,7 +65,7 @@ const TopBar = () => {
           </SheetContent>
         </Sheet>
 
-        <LuneLogo className="lg:hidden [&>span:last-child]:hidden sm:[&>span:last-child]:inline" />
+        {!isAuthenticated && <LuneLogo className="lg:hidden [&>span:last-child]:hidden sm:[&>span:last-child]:inline" />}
 
         <PeopleSearch />
 
@@ -57,7 +73,7 @@ const TopBar = () => {
       </div>
 
       <div className="flex items-center gap-1 md:gap-2">
-        <button onClick={() => navigate('/notifications')} className={iconBtn} aria-label="Activity">
+        <button onClick={() => navigate('/notifications')} className={`${iconBtn} ${roundBtn}`} aria-label="Activity">
           <Bell size={19} />
           {unreadCount > 0 && (
             <span className="absolute top-2 right-2.5 w-2 h-2 bg-lune-400 rounded-full ring-2 ring-background shadow-[0_0_8px_rgba(169,116,255,0.9)]" />
@@ -68,7 +84,7 @@ const TopBar = () => {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="flex items-center gap-2 rounded-full pl-1 pr-1 md:pr-3 py-1 hover:bg-white/[0.06] transition-colors"
+                className="flex items-center gap-2 rounded-full pl-1 pr-1 md:pr-3 py-1 hover:bg-white/[0.06] transition-colors max-lg:hidden"
                 aria-label="Account menu"
               >
                 <Avatar className="w-8 h-8 ring-2 ring-lune-500/40">
