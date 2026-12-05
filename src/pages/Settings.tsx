@@ -1,6 +1,7 @@
 import { Settings as SettingsIcon } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
 import AppearancePanel from '@/components/lune/AppearancePanel';
+import { ModerationSection } from '@/components/lune/ModerationNotices';
 import { AccountSection, BlockedSection, MutedWordsSection, DataSection, SettingsCard } from '@/components/lune/AccountSettings';
 import { PageHeader } from '@/components/lune/Brand';
 import { PushSetting } from '@/components/lune/PushControl';
@@ -15,6 +16,7 @@ const Settings = () => (
       <AccountSection />
       <BlockedSection />
       <MutedWordsSection />
+      <ModerationSection />
       <SettingsCard title="Appearance" description="Pick a background for the app and a wallpaper for your chats, or use your own picture."><AppearancePanel /></SettingsCard>
       <DataSection />
     </div>

@@ -11,6 +11,7 @@ import PullToRefresh from '@/components/lune/PullToRefresh';
 import { useSwipeTabs } from '@/lib/gestures';
 import StoriesBar from '@/components/lune/Stories';
 import FeaturedCreator from '@/components/lune/FeaturedCreator';
+import { ModerationBanner } from '@/components/lune/ModerationNotices';
 import { Clapperboard, RefreshCw, Info, AlertTriangle, ArrowUp } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useSocial } from '@/context/SocialContext';
@@ -127,6 +128,7 @@ const Index = () => {
           </div>
         )}
 
+        <ModerationBanner />
         <StoriesBar />
         {tab === 'all' && <FeaturedCreator />}
         <CreatePost key={user?.id || 'guest'} />

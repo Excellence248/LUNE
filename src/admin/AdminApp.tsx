@@ -10,6 +10,7 @@ import Communities from './Communities';
 import Content from './Content';
 import Members from './Members';
 import Overview from './Overview';
+import Appeals from './Appeals';
 import Payouts from './Payouts';
 import Reports from './Reports';
 import { ApiError, api, type AdminMe } from './api';
@@ -149,6 +150,7 @@ const AdminApp = () => {
             <TabsList className="flex h-auto w-full justify-start overflow-x-auto sm:inline-flex sm:w-auto">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="reports">Reports</TabsTrigger>
+              <TabsTrigger value="appeals">Appeals</TabsTrigger>
               <TabsTrigger value="members">Members</TabsTrigger>
               <TabsTrigger value="content">Content</TabsTrigger>
               <TabsTrigger value="communities">Communities</TabsTrigger>
@@ -157,6 +159,7 @@ const AdminApp = () => {
             </TabsList>
             <TabsContent value="overview"><Overview /></TabsContent>
             <TabsContent value="reports"><Reports can={can} /></TabsContent>
+            <TabsContent value="appeals"><Appeals /></TabsContent>
             <TabsContent value="members"><Members can={can} /></TabsContent>
             <TabsContent value="content"><Content canRemove={can('content.remove_any')} /></TabsContent>
             <TabsContent value="communities"><Communities canRemove={can('content.remove_any')} /></TabsContent>
