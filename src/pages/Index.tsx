@@ -11,7 +11,7 @@ import PullToRefresh from '@/components/lune/PullToRefresh';
 import { useSwipeTabs } from '@/lib/gestures';
 import StoriesBar from '@/components/lune/Stories';
 import FeaturedCreator from '@/components/lune/FeaturedCreator';
-import { RefreshCw, Info, AlertTriangle, ArrowUp } from 'lucide-react';
+import { Clapperboard, RefreshCw, Info, AlertTriangle, ArrowUp } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useSocial } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
@@ -106,6 +106,8 @@ const Index = () => {
               {liveStatus === 'live' ? 'Live' : liveStatus === 'connecting' ? 'Connecting…' : 'Auto-refresh'}
             </span>
           </div>
+          <div className="flex items-center gap-1">
+          <Link to="/watch" className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-lune-300 hover:bg-lune-500/10"><Clapperboard size={16} />Watch</Link>
           <button
             aria-label="Refresh feed"
             disabled={refreshing || loading}
@@ -114,6 +116,7 @@ const Index = () => {
           >
             <RefreshCw size={17} className={refreshing ? 'animate-spin' : ''} />
           </button>
+          </div>
         </div>
 
         {user && (

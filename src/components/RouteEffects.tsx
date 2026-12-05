@@ -5,7 +5,7 @@ const TITLES: Record<string, string> = {
   '': 'Home', signin: 'Log in', signup: 'Sign up', welcome: 'Welcome', explorer: 'Explorer', premium: 'Premium', spaces: 'Spaces',
   wallet: 'Wallet', jobs: 'Jobs', communities: 'Communities', search: 'Search', bookmarks: 'Saved posts', profile: 'Profile',
   notifications: 'Notifications', settings: 'Settings', messages: 'Messages', leaderboard: 'Leaderboard', rewards: 'Rewards',
-  insights: 'Insights', creator: 'Creator plan', referrals: 'Referrals', governance: 'Governance', nfts: 'NFTs', staking: 'Staking', bridge: 'Bridge',
+  insights: 'Insights', watch: 'Watch', creator: 'Creator plan', referrals: 'Referrals', governance: 'Governance', nfts: 'NFTs', staking: 'Staking', bridge: 'Bridge',
 };
 
 /**

@@ -29,6 +29,7 @@ import {
   ChevronDown,
   BadgeCheck,
   Bookmark,
+  Clapperboard,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link, useLocation } from 'react-router-dom';
@@ -47,6 +48,7 @@ export const navSections = [
       { icon: MessageCircle, label: 'Messages', path: '/messages' },
       { icon: Users, label: 'Communities', path: '/communities' },
       { icon: Bookmark, label: 'Saved', path: '/bookmarks' },
+      { icon: Clapperboard, label: 'Watch', path: '/watch' },
       { icon: Radio, label: 'Spaces', path: '/spaces' },
       { icon: BadgeCheck, label: 'Premium', path: '/premium' },
     ],
