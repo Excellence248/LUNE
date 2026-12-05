@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/lune/Brand';
 import GettingStarted from '@/components/lune/GettingStarted';
 import WelcomeBurst from '@/components/lune/WelcomeBurst';
 import PullToRefresh from '@/components/lune/PullToRefresh';
+import { useSwipeTabs } from '@/lib/gestures';
 import StoriesBar from '@/components/lune/Stories';
 import { RefreshCw, Info, AlertTriangle, ArrowUp } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -31,7 +32,10 @@ const Index = () => {
   const { posts: allPosts, refreshFeed, loading, feedError, liveStatus, hasMore, loadMore, loadingMore, isFollowing } = useSocial();
   const [tab, setTab] = useState<'all' | 'following'>('all');
   const sentinel = useRef<HTMLDivElement>(null);
+  // Swipe sideways across the feed to switch between For you and Following.
+  const feedColumn = useRef<HTMLDivElement>(null);
   const { user } = useWallet();
+  useSwipeTabs(feedColumn, () => setTab('following'), () => setTab('all'), !!user);
   const tabPosts = tab === 'following' ? allPosts.filter(post => post.user_id === user?.id || isFollowing(post.user_id)) : allPosts;
 
   // While you are reading further down, new posts wait behind a "new posts" pill instead of pushing the
@@ -92,7 +96,7 @@ const Index = () => {
           </span>
         </button>
       )}
-      <div className="flex-1 w-full max-w-2xl min-w-0 lg:border-x border-white/[0.06] bg-background/40">
+      <div ref={feedColumn} className="flex-1 w-full max-w-2xl min-w-0 lg:border-x border-white/[0.06] bg-background/40">
         <div className="sticky top-16 lg:top-[72px] z-30 px-4 md:px-6 h-14 flex items-center justify-between border-b border-white/[0.06] bg-background/75 backdrop-blur-2xl">
           <div className="flex items-center gap-3">
             <h1 className="font-display text-lg font-bold">Home</h1>

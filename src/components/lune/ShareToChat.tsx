@@ -10,17 +10,16 @@ import { cn } from '@/lib/utils';
 import { useSocial } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
 import { showError, showSuccess } from '@/utils/toast';
+import { copyText, shareLink } from '@/lib/clipboard';
 
 export const postLink = (id: string) => `${window.location.origin}/post/${id}`;
 
 /** The phone's share sheet where there is one; otherwise copies the post's link. */
 export const sharePost = async (id: string, content = '') => {
   const url = postLink(id);
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Lune', text: content.slice(0, 120), url }); } catch { /* closed the sheet */ }
-    return;
-  }
-  try { await navigator.clipboard.writeText(url); showSuccess('Link copied'); } catch { showError('The link could not be copied.'); }
+  if (await shareLink(content.slice(0, 120), url)) return;
+  if (await copyText(url)) showSuccess('Link copied');
+  else showError('The link could not be copied.');
 };
 
 interface Person { id: string; username: string; display_name?: string; avatar_url?: string }

@@ -23,13 +23,16 @@ export const Lightbox = ({ images, start, onClose }: { images: string[]; start: 
   }, [onClose, step]);
 
   // Swipe left/right to move between pictures on a phone.
-  const swipe = useRef<number | null>(null);
-  const onTouchStart = (event: React.TouchEvent) => { swipe.current = event.touches[0].clientX; };
+  // Swipe left/right between pictures, or down to close; both follow the gesture sensitivity setting.
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (event: React.TouchEvent) => { swipe.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; };
   const onTouchEnd = (event: React.TouchEvent) => {
-    if (swipe.current === null || images.length < 2) return;
-    const dx = event.changedTouches[0].clientX - swipe.current;
+    if (swipe.current === null) return;
+    const dx = event.changedTouches[0].clientX - swipe.current.x;
+    const dy = event.changedTouches[0].clientY - swipe.current.y;
     swipe.current = null;
-    if (Math.abs(dx) > gesture(50)) step(dx < 0 ? 1 : -1);
+    if (dy > gesture(90) && dy > Math.abs(dx) * 1.5) { onClose(); return; }
+    if (images.length > 1 && Math.abs(dx) > gesture(50) && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
   };
 
   // Drawn straight into the page body: inside a post, the glass card's blur (and the page's fade-in)

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { showError, showSuccess } from '@/utils/toast';
+import { copyText } from '@/lib/clipboard';
 import { api } from './api';
 
 interface Creator { id: string; username: string; display_name: string; wallet_address: string | null; earned: number; fee: number; paid_out: number; owed: number; subscribers: number }
@@ -75,7 +76,7 @@ const Payouts = () => {
   useEffect(() => { void load(); }, [load]);
 
   const totalOwed = (items ?? []).reduce((sum, creator) => sum + creator.owed, 0);
-  const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); showSuccess('Wallet address copied'); } catch { showError('Could not copy.'); } };
+  const copy = async (text: string) => { if (await copyText(text)) showSuccess('Wallet address copied'); else showError('Could not copy.'); };
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card">
