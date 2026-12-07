@@ -11,10 +11,13 @@ export const sniffImage = (bytes: Uint8Array): ImageType | null => {
   return null;
 };
 
-/** Headers for serving user images: cache forever (URLs never change) and never run anything. */
+/** Headers for serving user images: cache forever (URLs never change) and never run anything.
+ *  s-maxage lets Vercel's CDN keep a copy, so a picture is read from the database about once a day per
+ *  region instead of once per new viewer (each read counts against Neon's network transfer); a day, so a
+ *  picture taken down by moderation leaves the CDN within a day. */
 export const imageHeaders = (contentType: string) => ({
   'Content-Type': contentType,
-  'Cache-Control': 'public, max-age=31536000, immutable',
+  'Cache-Control': 'public, max-age=31536000, s-maxage=86400, immutable',
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
 });

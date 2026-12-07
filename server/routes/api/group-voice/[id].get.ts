@@ -22,7 +22,7 @@ export default defineHandler(async (event) => {
   const headers: Record<string, string> = {
     'Content-Type': row.content_type as string,
     'Accept-Ranges': 'bytes',
-    'Cache-Control': 'private, max-age=3600',
+    'Cache-Control': 'private, max-age=31536000, immutable', // ids never change: replays don't re-read the database
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; sandbox",
   };
