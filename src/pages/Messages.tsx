@@ -31,6 +31,7 @@ import { useVoiceRecorder, type Recording } from '@/hooks/useVoiceRecorder';
 import { ApiError, api, uploadChatImage, uploadVoice } from '@/lib/api';
 import { DEFAULT_CHAT_PRESET, DOODLES_URL, backgroundCss, useAppearance, useIsPortrait } from '@/lib/appearance';
 import { useThemeChoice } from '@/lib/theme';
+import { pollAllowed } from '@/lib/activity';
 import { displayNameOf } from '@/lib/names';
 import { cn } from '@/lib/utils';
 import { gesture, useSwipeTabs } from '@/lib/gestures';
@@ -1589,7 +1590,7 @@ const MessagesView = ({ username, groupId, myId }: { username?: string; groupId?
 
   useEffect(() => {
     void loadList();
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void loadList(); }, 15000);
+    const timer = setInterval(() => { if (pollAllowed()) void loadList(); }, 30000);
     return () => clearInterval(timer);
   }, [loadList]);
 

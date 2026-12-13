@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { pollAllowed } from '@/lib/activity';
 import { createPortal } from 'react-dom';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { Eye, Flag, ImagePlus, Loader2, Plus, SendHorizontal, Trash2, Type, X } from 'lucide-react';
@@ -329,7 +330,7 @@ const StoriesBar = () => {
   useEffect(() => {
     if (!user) return;
     load();
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 120_000);
+    const timer = setInterval(() => { if (pollAllowed()) load(); }, 180_000);
     return () => clearInterval(timer);
   }, [user, load]);
 

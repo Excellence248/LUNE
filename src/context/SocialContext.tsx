@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import type { PostReaction } from '@/components/lune/Reactions';
 import { tap } from '@/lib/haptics';
+import { pollAllowed } from '@/lib/activity';
 import { useMutedWords } from '@/lib/mutedWords';
 import { api, orNull, uploadImage } from '@/lib/api';
 import { getMediaConfig } from '@/lib/mediaConfig';
@@ -226,7 +227,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     fetchPosts();
-    const interval = setInterval(() => { if (document.visibilityState === 'visible') void fetchPosts(); }, 15000);
+    const interval = setInterval(() => { if (pollAllowed()) void fetchPosts(); }, 45000);
     const onVisible = () => { if (document.visibilityState === 'visible') fetchPosts(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -258,7 +259,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
     setFollowingLoading(false);
     if (!userId) return;
     void fetchFollowing();
-    const interval = setInterval(fetchFollowing, 30000);
+    const interval = setInterval(() => { if (pollAllowed()) void fetchFollowing(); }, 120000);
     return () => { followingRequest.current += 1; clearInterval(interval); };
   }, [userId, fetchFollowing]);
 

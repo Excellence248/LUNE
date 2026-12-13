@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { pollAllowed } from '@/lib/activity';
 import { api, ApiError } from '@/lib/api';
 import type { Notification } from '@/context/SocialContext';
 
@@ -102,7 +103,7 @@ export const useAccountNotifications = (userId: string | undefined) => {
       setLoading(false);
       if (!userId) return;
       void refresh();
-      const interval = setInterval(refresh, 20000);
+      const interval = setInterval(() => { if (pollAllowed()) void refresh(); }, 60000);
       const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
       document.addEventListener('visibilitychange', onVisible);
       return () => {

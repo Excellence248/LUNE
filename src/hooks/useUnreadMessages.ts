@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { pollAllowed } from '@/lib/activity';
 import { api } from '@/lib/api';
 import { useWallet } from '@/context/WalletContext';
 
@@ -21,7 +22,7 @@ export const useUnreadMessages = () => {
   useEffect(() => {
     void refresh();
     if (!userId) return;
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 30000);
+    const timer = setInterval(() => { if (pollAllowed()) void refresh(); }, 60000);
     window.addEventListener(MESSAGES_CHANGED, refresh);
     return () => { clearInterval(timer); window.removeEventListener(MESSAGES_CHANGED, refresh); };
   }, [userId, refresh]);

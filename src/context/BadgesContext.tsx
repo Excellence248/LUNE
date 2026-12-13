@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { pollAllowed } from '@/lib/activity';
 import { api } from '@/lib/api';
 import { FOUNDER_USERNAMES, type BadgeTier } from '@/lib/badges';
 
@@ -17,7 +18,7 @@ export const BadgesProvider = ({ children }: { children: ReactNode }) => {
       if (active && data) setRows(data);
     };
     void load();
-    const timer = setInterval(load, 5 * 60 * 1000);
+    const timer = setInterval(() => { if (pollAllowed()) void load(); }, 10 * 60 * 1000);
     return () => { active = false; clearInterval(timer); };
   }, []);
 
