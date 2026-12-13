@@ -1,17 +1,23 @@
-// A full copy of the database on your own computer, as one file per table (JSON lines). Run it the moment the
+// An ENCRYPTED copy of the whole database on your own computer: one locked file per table. Run it the moment the
 // database answers again, BEFORE changing anything else:
 //
 //   node --env-file=.env.local scripts/backup-database.mjs
 //
-// It only READS. It writes to backups/<date>/ (ignored by git: it holds members' data and password hashes, so keep
-// that folder private and never upload it). Pictures, voice notes and videos stored in the database are included
-// as base64. A manifest.json lists every table with its row count so a restore can be checked.
+// It asks for a passphrase (typing is hidden; you type it twice). Nothing readable is ever written to disk: each
+// table is locked as it is saved. It only READS the database. Pictures, voice notes and videos kept in the database
+// are included. Keep the passphrase in a password manager AND on paper: without it the backup cannot be opened,
+// by anyone, ever. Never put it in this repository or in .env files.
+//
+// Output: backups/<date>/<schema>.<table>.jsonl.enc and manifest.json.enc (row counts and checksums).
+// To store the locked files in a PRIVATE repository: node scripts/publish-backup.mjs <path to that repo's folder>
+// To check or open a backup: node scripts/decrypt-backup.mjs backups/<date>
 import { createHash } from 'node:crypto';
-import { mkdirSync, createWriteStream, writeFileSync } from 'node:fs';
-import { once } from 'node:events';
+import { mkdirSync } from 'node:fs';
 import pg from 'pg';
+import { createLockedWriter, getPassphrase, lockBuffer } from './lib/backup-crypto.mjs';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set. Run with: node --env-file=.env.local scripts/backup-database.mjs');
+const passphrase = await getPassphrase({ confirm: true });
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const dir = `backups/${stamp}`;
@@ -36,8 +42,7 @@ const encode = value => {
 const manifest = { taken_at: new Date().toISOString(), server_version: (await client.query('show server_version')).rows[0].server_version, tables: {} };
 let index = 0;
 for (const { s, t } of tables) {
-  const file = `${dir}/${s}.${t}.jsonl`;
-  const out = createWriteStream(file);
+  const writer = createLockedWriter(`${dir}/${s}.${t}.jsonl.enc`, passphrase);
   const hash = createHash('sha256');
   let count = 0;
   const cursorName = `c${index++}`;
@@ -46,21 +51,21 @@ for (const { s, t } of tables) {
     const { rows } = await client.query(`fetch 500 from ${cursorName}`);
     if (!rows.length) break;
     for (const row of rows) {
-      const line = JSON.stringify(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, encode(v)]))) + '\n';
+      const line = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, encode(v)]))) + '\n');
       hash.update(line);
-      if (!out.write(line)) await once(out, 'drain');
+      await writer.write(line);
       count += 1;
     }
   }
   await client.query(`close ${cursorName}`);
-  out.end();
-  await once(out, 'finish');
+  await writer.finish();
   manifest.tables[`${s}.${t}`] = { rows: count, sha256: hash.digest('hex') };
-  console.log(`${s}.${t}: ${count} rows`);
+  console.log(`${s}.${t}: ${count} rows (locked)`);
 }
 await client.query('commit');
 await client.end();
 
 // The table structure is not in these files: it is rebuilt from neon/migrations when restoring.
-writeFileSync(`${dir}/manifest.json`, JSON.stringify(manifest, null, 2));
-console.log(`\nDone: ${Object.keys(manifest.tables).length} tables saved in ${dir}`);
+await lockBuffer(`${dir}/manifest.json.enc`, Buffer.from(JSON.stringify(manifest, null, 2)), passphrase);
+console.log(`\nDone: ${Object.keys(manifest.tables).length} tables locked in ${dir}`);
+console.log('Next: check it opens with   node scripts/decrypt-backup.mjs ' + dir + '   (this only checks, it does not save readable copies)');

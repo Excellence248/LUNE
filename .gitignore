@@ -28,3 +28,4 @@ dist-ssr
 
 # Local database backups (members’ data): never commit
 backups/
+backups-decrypted/
