@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Image as ImageIcon, Film, X, UserRound, Loader2, Plus, ListTree, BarChart3, CalendarClock, Lock } from 'lucide-react';
+import { Image as ImageIcon, Film, X, UserRound, Loader2, Plus, ListTree, BarChart3, CalendarClock, Lock, Newspaper } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ScheduledPosts, { localInputValue } from './ScheduledPosts';
 import DraftsList from './DraftsList';
@@ -17,6 +17,7 @@ import { useWallet } from '@/context/WalletContext';
 import { showSuccess, showError } from '@/utils/toast';
 import { hasPostedFirst, markPostedFirst } from '@/lib/onboarding';
 import { MAX_PICTURES, PICTURE_TYPES } from '@/lib/images';
+import { useBadge } from '@/context/BadgesContext';
 import { myPlanActive } from '@/lib/creatorPlan';
 
 const MAX_PARTS = 10;
@@ -68,6 +69,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote, autoFocus }: { co
   const busy = useRef(false);
   const { publish, posts } = useSocial();
   const { session, user, loading, authError, refreshProfile } = useWallet();
+  const tick = useBadge(user?.username);
   // The text of an unfinished post is kept on this device, so leaving the page or a refresh doesn't lose it.
   const draftKey = user && !quote ? `lune:draft:${user.id}:${community ?? 'home'}` : null;
   const draftReady = useRef<string | null>(null);
@@ -258,6 +260,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote, autoFocus }: { co
                 {index === 0 && !poll && <button type="button" disabled={posting} onClick={() => setPoll({ options: ['', ''], hours: 24 })} aria-label="Add a poll" title="Add a poll" className="h-9 w-9 flex items-center justify-center text-lune-300 hover:bg-lune-500/10 rounded-full disabled:opacity-40"><BarChart3 size={18} /></button>}
                 {index === 0 && canLock && <button type="button" disabled={posting} onClick={() => setSubscribersOnly(on => !on)} aria-pressed={subscribersOnly} aria-label="Subscribers only" title="Subscribers only" className={cn('flex h-9 w-9 items-center justify-center rounded-full disabled:opacity-40', subscribersOnly ? 'bg-lune-500/25 text-lune-200' : 'text-lune-300 hover:bg-lune-500/10')}><Lock size={18} /></button>}
                 {index === 0 && <button type="button" disabled={posting} onClick={() => { setScheduling(open => !open); if (!when) setWhen(localInputValue(new Date(Date.now() + 60 * 60 * 1000))); }} aria-label="Schedule this post" aria-pressed={scheduling} title="Schedule for later" className={cn('h-9 w-9 flex items-center justify-center rounded-full disabled:opacity-40', scheduling ? 'bg-lune-500/20 text-lune-200' : 'text-lune-300 hover:bg-lune-500/10')}><CalendarClock size={18} /></button>}
+                {index === 0 && tick && !community && !quote && <Link to="/articles/new" aria-label="Write an article" title="Write an article" className="flex h-9 w-9 items-center justify-center rounded-full text-lune-300 hover:bg-lune-500/10"><Newspaper size={18} /></Link>}
               </div>
               <span className="text-xs text-white/35 tabular-nums">{draft.content.length}/2000</span>
             </div>

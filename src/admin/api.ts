@@ -88,7 +88,7 @@ export interface AdminCommunity {
 
 export interface AdminReport {
   id: string;
-  target_type: 'post' | 'reply' | 'profile' | 'story' | 'message' | 'group_message';
+  target_type: 'post' | 'reply' | 'profile' | 'story' | 'message' | 'group_message' | 'article';
   target_id: string;
   target_profile_id: string | null;
   target_username: string | null;
@@ -108,7 +108,7 @@ export interface AdminReport {
 
 export interface AuditEntry {
   id: string;
-  action: 'suspend' | 'reinstate' | 'remove_post' | 'remove_reply' | 'grant_badge' | 'revoke_badge' | 'resolve_report' | 'dismiss_report' | 'remove_community' | 'remove_story' | 'remove_message';
+  action: 'suspend' | 'reinstate' | 'remove_post' | 'remove_reply' | 'grant_badge' | 'revoke_badge' | 'resolve_report' | 'dismiss_report' | 'remove_community' | 'remove_story' | 'remove_message' | 'remove_article';
   reason: string;
   details: { content?: string; expires_at?: string | null; tier?: BadgeTier | null };
   created_at: string;

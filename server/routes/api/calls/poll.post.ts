@@ -6,7 +6,7 @@ import { sql } from '../../../utils/db';
 import { rateLimit } from '../../../utils/limits';
 import { touchPresence } from '../../../utils/extras';
 
-interface Body { callId?: unknown; after?: unknown; presence?: unknown }
+interface Body { callId?: unknown; after?: unknown; presence?: unknown; away?: unknown }
 
 /*
  * One round trip of the call machinery, called by every signed-in browser every few seconds, and about
@@ -16,6 +16,8 @@ interface Body { callId?: unknown; after?: unknown; presence?: unknown }
  *   - With callId (the call this browser is on): records that this side is still here, and returns that
  *     call's latest state (including when it has ended) plus the connection messages sent to this member
  *     after `after`.
+ * away: true when the app is in the background. A phone may pause it there, so that side is given three minutes
+ * to come back before the call counts as dropped, instead of 20 seconds.
  */
 export default defineHandler(async (event) => {
   event.res.headers.set('Cache-Control', 'no-store');
@@ -29,10 +31,11 @@ export default defineHandler(async (event) => {
   if (body.presence === true) await touchPresence(profile.id);
   await sql`select public.sweep_calls()`;
   if (callId) {
+    const grace = body.away === true ? 180 : 0;
     await sql`
       update public.calls set
-        caller_seen = case when caller_id = ${profile.id} then now() else caller_seen end,
-        callee_seen = case when callee_id = ${profile.id} then now() else callee_seen end
+        caller_seen = case when caller_id = ${profile.id} then now() + make_interval(secs => ${grace}) else caller_seen end,
+        callee_seen = case when callee_id = ${profile.id} then now() + make_interval(secs => ${grace}) else callee_seen end
       where id = ${callId} and status = 'active'`;
   }
   const [call] = await sql`

@@ -50,6 +50,9 @@ const Premium = page(() => import("./pages/Premium"));
 const Wallet = page(() => import("./pages/Wallet"));
 const Jobs = page(() => import("./pages/Jobs"));
 const Communities = page(loadCommunities);
+const Articles = page(() => import("./pages/Articles"));
+const ArticleView = page(() => import("./pages/ArticleView"));
+const ArticleEditor = page(() => import("./pages/ArticleEditor"));
 const Search = page(() => import("./pages/Search"));
 const Bookmarks = page(() => import("./pages/Bookmarks"));
 const CommunityDetail = page(() => import("./pages/CommunityDetail"));
@@ -124,6 +127,10 @@ const App = () => (
         <Route path="/wallet" element={<Wallet />} />
         <Route path="/jobs" element={<Jobs />} />
         <Route path="/communities" element={<Communities />} />
+        <Route path="/articles" element={<Articles />} />
+        <Route path="/articles/new" element={<RequireAccount><ArticleEditor /></RequireAccount>} />
+        <Route path="/articles/:id" element={<ArticleView />} />
+        <Route path="/articles/:id/edit" element={<RequireAccount><ArticleEditor /></RequireAccount>} />
         <Route path="/search" element={<Search />} />
         <Route path="/bookmarks" element={<Bookmarks />} />
         <Route path="/communities/:slug" element={<CommunityDetail />} />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { onAppReturn } from '@/lib/liveAudio';
 import { useCall } from '@/context/CallContext';
 import { useWallet } from '@/context/WalletContext';
 import { displayNameOf } from '@/lib/names';
@@ -75,6 +76,8 @@ const CallOverlay = () => {
     if (remoteAudio.current) remoteAudio.current.srcObject = remoteStream;
     void remoteVideo.current?.play().catch(() => undefined);
     void remoteAudio.current?.play().catch(() => undefined);
+    // Phones stop the players when the app leaves the screen; start them again on return.
+    return onAppReturn(() => { void remoteVideo.current?.play().catch(() => undefined); void remoteAudio.current?.play().catch(() => undefined); });
   }, [remoteStream, joined]);
 
   useEffect(() => {
@@ -120,8 +123,9 @@ const CallOverlay = () => {
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`${video ? 'Video' : 'Voice'} call with ${name}`} className="fixed inset-0 z-[100] flex flex-col lune-dark bg-[#07040f] text-snow">
-      {video && <video ref={remoteVideo} autoPlay playsInline className={cn('absolute inset-0 h-full w-full object-cover', !showRemoteVideo && 'invisible')} />}
-      {!video && <audio ref={remoteAudio} autoPlay />}
+      {video && <video ref={remoteVideo} autoPlay playsInline muted className={cn('absolute inset-0 h-full w-full object-cover', !showRemoteVideo && 'invisible')} />}
+      {/* The sound has its own player, also on video calls: phones pause a video as soon as the app leaves the screen. */}
+      <audio ref={remoteAudio} autoPlay />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/70" />
 
       <header className="relative z-10 flex flex-col items-center gap-1 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] text-center">

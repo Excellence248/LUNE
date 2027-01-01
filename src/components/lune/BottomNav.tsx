@@ -1,127 +1,124 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Home, Search, Plus, MessageCircle, User } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import CreatePost from '@/components/lune/CreatePost';
 import { cn } from '@/lib/utils';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 
-// Two tabs, a raised "+" to write a post, then two more. Activity is the bell at the top; Communities, Wallet and the
-// rest are in the menu behind your picture.
-const left = [
+// Four tabs in one capsule, and a separate "+" to write a post. Activity is the bell at the top; Communities,
+// Wallet and the rest are in the menu behind your picture.
+const tabs = [
   { icon: Home, label: 'Home', path: '/' },
   { icon: Search, label: 'Search', path: '/search' },
-];
-const right = [
   { icon: MessageCircle, label: 'Messages', path: '/messages' },
   { icon: User, label: 'Profile', path: '/profile' },
 ];
 
 /**
- * Hides the bar while the page is being scrolled down, so the feed gets the whole screen, and brings it
- * back when you scroll up, when you stop for a moment, at the very top or bottom of the page, and on a new page.
+ * Shrinks the bar to icons while you scroll down, so the feed gets the room, and grows it back when you scroll
+ * up, reach the top or the end, or open a new page. It never leaves the screen: every tab is always one tap away.
  */
-const useHideOnScroll = (resetKey: string) => {
-  const [hidden, setHidden] = useState(false);
+const useCompactOnScroll = (resetKey: string) => {
+  const [compact, setCompact] = useState(false);
   useEffect(() => {
-    setHidden(false);
+    setCompact(false);
     let last = window.scrollY;
-    let idle: ReturnType<typeof setTimeout> | undefined;
     const onScroll = () => {
       const y = window.scrollY;
       const delta = y - last;
       last = y;
       const nearTop = y < 24;
       const nearBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 24;
-      clearTimeout(idle);
-      if (nearTop || nearBottom || delta < -4) { setHidden(false); return; }
-      if (delta > 4) setHidden(true);
-      idle = setTimeout(() => setHidden(false), 500);
+      if (nearTop || nearBottom || delta < -4) setCompact(false);
+      else if (delta > 4) setCompact(true);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => { window.removeEventListener('scroll', onScroll); clearTimeout(idle); };
+    return () => window.removeEventListener('scroll', onScroll);
   }, [resetKey]);
-  return hidden;
+  return compact;
 };
 
 const BottomNav = () => {
   const location = useLocation();
   const unreadMessages = useUnreadMessages();
-  const hidden = useHideOnScroll(location.pathname);
-  const wrapper = useRef<HTMLDivElement>(null);
+  const compact = useCompactOnScroll(location.pathname);
   // The "+" opens a post box right where you are, on any page: no scrolling back to the top of Home.
   const [composing, setComposing] = useState(false);
-
-  // While hidden the bar must not be reachable by keyboard or screen reader either.
-  useEffect(() => { wrapper.current?.toggleAttribute('inert', hidden); }, [hidden]);
+  const still = useReducedMotion();
 
   return (
-    <div
-      ref={wrapper}
-      className={cn(
-        'lg:hidden fixed bottom-0 inset-x-0 z-50 pointer-events-none transition-transform duration-300 ease-out motion-reduce:transition-none',
-        hidden && 'translate-y-[calc(100%+1rem)]',
-      )}
-    >
-      {/* Fade so content scrolls under the bar instead of colliding with it */}
-      <div aria-hidden className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background via-background/80 to-transparent" />
-      <nav
-        aria-label="Primary"
-        className="relative mx-auto mb-[max(12px,env(safe-area-inset-bottom))] w-[calc(100%-24px)] max-w-md h-16 rounded-[1.75rem] glass grid grid-cols-5 px-1.5 pointer-events-auto overflow-visible"
+    <div className="edge-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 pt-10 lg:hidden">
+      <div
+        className={cn(
+          'mx-auto flex items-center gap-2 px-3 pb-[max(12px,env(safe-area-inset-bottom))] transition-[max-width] duration-300 ease-out motion-reduce:transition-none',
+          compact ? 'max-w-[19rem]' : 'max-w-[28rem]',
+        )}
       >
-        {[...left, null, ...right].map(item => {
-          if (!item) {
+        <nav
+          aria-label="Primary"
+          className={cn(
+            'glass pointer-events-auto grid min-w-0 flex-1 grid-cols-4 rounded-full p-1 transition-[height] duration-300 ease-out motion-reduce:transition-none',
+            compact ? 'h-12' : 'h-16',
+          )}
+        >
+          {tabs.map(item => {
+            const isActive = item.path === '/' ? location.pathname === '/' : location.pathname === item.path || location.pathname.startsWith(item.path + '/');
             return (
-              <div key="compose" className="relative flex justify-center">
-                <span aria-hidden className="pointer-events-none absolute -top-6 h-14 w-14 rounded-full bg-lune-400/60 blur-md motion-safe:animate-pulse" />
-                <button type="button" onClick={() => setComposing(true)} aria-label="Write a post" className="absolute -top-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-lune-400 to-lune-600 text-snow shadow-[0_0_0_4px_hsl(var(--background)),0_12px_30px_-6px_hsl(271_91%_60%/0.85)] transition-transform active:scale-95">
-                  <Plus size={26} strokeWidth={2.4} />
-                </button>
-              </div>
-            );
-          }
-          const isActive = item.path === '/' ? location.pathname === '/' : location.pathname === item.path || location.pathname.startsWith(item.path + '/');
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              aria-current={isActive ? 'page' : undefined}
-              className="relative flex flex-col items-center justify-center gap-1"
-            >
-              {isActive && (
-                <motion.span
-                  layoutId="bottomnav-pill"
-                  className="absolute inset-x-1 inset-y-1.5 rounded-2xl bg-lune-500/15 ring-1 ring-lune-400/20"
-                  transition={{ type: 'spring', bounce: 0.25, duration: 0.5 }}
-                />
-              )}
-              <span className="relative">
-                <item.icon
-                  size={20}
-                  strokeWidth={isActive ? 2.2 : 1.8}
-                  className={cn('transition-colors', isActive ? 'text-lune-300' : 'text-white/45')}
-                />
-                {item.path === '/messages' && unreadMessages > 0 && (
-                  <span aria-label={unreadMessages + ' unread'} className='absolute -top-1.5 -right-2.5 min-w-[1rem] rounded-full bg-lune-500 px-1 text-center text-[10px] font-semibold leading-4 text-snow'>{unreadMessages > 99 ? '99+' : unreadMessages}</span>
-                )}
-              </span>
-              <span
-                className={cn(
-                  'relative text-[10px] font-medium transition-colors',
-                  isActive ? 'text-white' : 'text-white/40'
-                )}
+              <Link
+                key={item.path}
+                to={item.path}
+                aria-label={item.path === '/messages' && unreadMessages > 0 ? `${item.label}, ${unreadMessages} unread` : item.label}
+                aria-current={isActive ? 'page' : undefined}
+                // Tapping the tab you are on goes back to the top, as people expect from a phone app.
+                onClick={() => { if (location.pathname === item.path) window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                className="relative flex min-w-0 flex-col items-center justify-center rounded-full transition-transform active:scale-95"
               >
-                {item.label}
-              </span>
-            </Link>
-          );
-        })}
-      </nav>
+                {isActive && (
+                  <motion.span
+                    layoutId="bottomnav-pill"
+                    className="glass-thumb absolute inset-0 rounded-full"
+                    transition={still ? { duration: 0 } : { type: 'spring', bounce: 0.25, duration: 0.5 }}
+                  />
+                )}
+                <span className="relative">
+                  <item.icon
+                    size={22}
+                    strokeWidth={isActive ? 2.3 : 1.9}
+                    className={cn('transition-colors', isActive ? 'text-lune-300' : 'text-white/80')}
+                  />
+                  {item.path === '/messages' && unreadMessages > 0 && (
+                    <span aria-hidden className="absolute -right-2.5 -top-1.5 min-w-[1rem] rounded-full bg-lune-500 px-1 text-center text-[10px] font-semibold leading-4 text-snow">{unreadMessages > 99 ? '99+' : unreadMessages}</span>
+                  )}
+                </span>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'relative overflow-hidden text-[10.5px] font-medium leading-4 transition-all duration-300 motion-reduce:transition-none',
+                    compact ? 'max-h-0 opacity-0' : 'mt-0.5 max-h-4 opacity-100',
+                    isActive ? 'text-white' : 'text-white/70',
+                  )}
+                >
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+        <button
+          type="button"
+          onClick={() => setComposing(true)}
+          aria-label="Write a post"
+          className={cn('glass-accent pointer-events-auto flex shrink-0 items-center justify-center rounded-full transition-all duration-300 ease-out active:scale-90 motion-reduce:transition-none', compact ? 'h-12 w-12' : 'h-16 w-16')}
+        >
+          <Plus size={compact ? 22 : 27} strokeWidth={2.4} />
+        </button>
+      </div>
       <Sheet open={composing} onOpenChange={setComposing}>
-        <SheetContent side="bottom" className="pointer-events-auto max-h-[92dvh] overflow-y-auto rounded-t-3xl border-white/10 glass-strong p-0 pb-[env(safe-area-inset-bottom)]">
+        <SheetContent side="bottom" className="pointer-events-auto max-h-[88dvh] overflow-y-auto p-0">
           <SheetTitle className="px-5 pt-5 font-display text-lg">New post</SheetTitle>
           <SheetDescription className="sr-only">Write a post and share it with Lune.</SheetDescription>
           {composing && <CreatePost autoFocus onPosted={() => setComposing(false)} />}

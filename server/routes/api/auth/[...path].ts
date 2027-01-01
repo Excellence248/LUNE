@@ -1,6 +1,7 @@
 import { defineHandler } from 'nitro';
 import { HTTPError } from 'nitro/h3';
 import { clientIp, rateLimit, type LIMITS } from '../../../utils/limits';
+import { authPath } from '../../../utils/requestGuard';
 
 const FORWARD_HEADERS = ['accept', 'content-type', 'cookie', 'origin', 'user-agent'];
 
@@ -23,12 +24,9 @@ export default defineHandler(async (event) => {
   const base = process.env.NEON_AUTH_BASE_URL;
   if (!base) throw new HTTPError('Sign-in is not configured', { status: 503 });
   const { method, headers } = event.req;
-  const origin = headers.get('origin');
-  // Browsers send Origin on cross-site writes; only pages on this site may sign in or out.
-  if (method !== 'GET' && method !== 'HEAD' && origin && new URL(origin).host !== headers.get('host')) {
-    throw new HTTPError('Cross-site request blocked', { status: 403 });
-  }
-  const path = event.url.pathname.replace(/^\/api\/auth/, '');
+  // Writes from other sites were already refused by server/middleware/guard.ts.
+  const path = authPath(event.url.pathname);
+  if (!path) throw new HTTPError('Not found', { status: 404 });
   if (method === 'POST' && LIMITED[path]) await rateLimit(LIMITED[path], clientIp(event));
   const forward = new Headers();
   for (const name of FORWARD_HEADERS) {

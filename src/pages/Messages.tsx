@@ -608,7 +608,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
       {menu && (
         <>
           <div className="fixed inset-0 z-40" onPointerDown={() => setMenu(false)} />
-          <div role="menu" className={cn('absolute bottom-full z-50 mb-1 flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1b1530]/95 text-sm text-snow shadow-xl backdrop-blur-xl', mine ? 'right-3' : 'left-3')}>
+          <div role="menu" className={cn('absolute bottom-full z-50 mb-1 flex flex-col overflow-hidden rounded-2xl glass-strong text-sm text-white', mine ? 'right-3' : 'left-3')}>
             {canReact && (
               <div className="flex gap-0.5 px-2 py-1.5" role="group" aria-label="React">
                 {REACTIONS.map(emoji => {

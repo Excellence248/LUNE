@@ -68,7 +68,7 @@ const SearchField = ({ onNavigate, autoFocus = false }: { onNavigate?: () => voi
 
   return (
     <div ref={container} className="relative w-full" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}>
-      <Search size={16} className="pointer-events-none absolute left-4 top-3 text-white/35" />
+      <Search size={16} className="pointer-events-none absolute left-4 top-3.5 z-10 text-white/60" />
       <Input
         autoFocus={autoFocus}
         value={query}
@@ -97,10 +97,10 @@ const SearchField = ({ onNavigate, autoFocus = false }: { onNavigate?: () => voi
             seeAll();
           }
         }}
-        className="h-10 rounded-full border-white/10 glass-soft pl-11 text-white"
+        className="glass h-11 rounded-full pl-11 text-white"
       />
       {open && term && (
-        <div className="absolute inset-x-0 top-full z-50 mt-2 max-h-[55dvh] overflow-y-auto rounded-2xl border border-white/10 glass-strong p-2 shadow-xl">
+        <div className="absolute inset-x-0 top-full z-50 mt-2 max-h-[55dvh] overflow-y-auto rounded-[1.25rem] glass-strong p-2">
           <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-white/35">People</p>
           {busy ? <p role="status" className="flex items-center gap-2 px-3 pb-3 text-sm text-white/50"><Loader2 className="h-4 w-4 animate-spin" /> Searching…</p> : error ? <div className="space-y-2 px-3 pb-3"><p role="alert" className="text-sm text-red-300">{error}</p><Button size="sm" variant="outline" onClick={() => setRetry(previous => previous + 1)}>Retry search</Button></div> : !results.length && <p role="status" className="px-3 pb-3 text-sm text-white/40">No users match “{term}”.</p>}
           <div id={listId} role="listbox" aria-label="People search results">

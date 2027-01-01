@@ -2,9 +2,10 @@ import { defineHandler } from 'nitro';
 import { requireViewer } from '../../../utils/auth';
 import { sql } from '../../../utils/db';
 import { rateLimit } from '../../../utils/limits';
+import { articlesReady } from '../../../utils/articles';
 import { messageFeatures } from '../../../utils/messages';
 
-// A copy of the caller's own data as a JSON download: profile, posts, replies, who they follow, who they
+// A copy of the caller's own data as a JSON download: profile, posts, articles, replies, who they follow, who they
 // blocked, and their private messages (text only; pictures and voice notes are listed, not included).
 // Nothing about anyone else is included beyond the username of the other person in a conversation.
 export default defineHandler(async (event) => {
@@ -30,7 +31,11 @@ export default defineHandler(async (event) => {
        order by m.created_at desc limit 20000`, [me]),
   ]);
 
-  const body = JSON.stringify({ exported_at: new Date().toISOString(), profile: account, posts, replies, following, followers, blocked, messages }, null, 2);
+  const articles = (await articlesReady())
+    ? await sql`select id, title, subtitle, body, created_at, published_at from public.articles where user_id = ${me} order by created_at desc limit 2000`
+    : [];
+
+  const body = JSON.stringify({ exported_at: new Date().toISOString(), profile: account, posts, articles, replies, following, followers, blocked, messages }, null, 2);
   return new Response(body, {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',

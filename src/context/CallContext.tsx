@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { holdAudio, onAppReturn, reviveTrack } from '@/lib/liveAudio';
 import { displayNameOf } from '@/lib/names';
 import { useWallet } from '@/context/WalletContext';
 
@@ -44,6 +45,11 @@ interface CallContextValue {
   toggleMute: () => void;
   toggleCamera: () => void;
 }
+
+// A lost connection is rebuilt by the caller's side every few seconds: for three minutes once the two have been
+// connected (a phone may have paused the app in the background), for half a minute if they never were.
+const RETRY_MS = 8000;
+const GIVE_UP_MS = { connected: 180_000, never: 30_000 };
 
 const STUN: RTCIceServer[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 // Fetched alongside the microphone, so it adds no wait. STUN alone if the server can't give TURN.
@@ -113,6 +119,10 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
   // When this browser last told the server "online" (about every 30 seconds while Lune is on screen).
   const lastBeat = useRef(0);
   const failures = useRef(0);
+  // When the connection was lost (0: it is fine), whether it was ever up, and the last attempt to rebuild it.
+  const lostAt = useRef(0);
+  const everConnected = useRef(false);
+  const retriedAt = useRef(0);
   const myIdRef = useRef(myId);
   myIdRef.current = myId;
 
@@ -137,6 +147,9 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
     afterRef.current = 0;
     joinedRef.current = false;
     callRef.current = null;
+    lostAt.current = 0;
+    everConnected.current = false;
+    retriedAt.current = 0;
     setLocalStream(null);
     setRemoteStream(null);
     setJoined(false);
@@ -165,14 +178,9 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
     pc.onconnectionstatechange = () => {
       if (pcRef.current !== pc) return;
       const state = pc.connectionState;
-      if (state === 'connected') setConnection('connected');
-      else if (state === 'disconnected') setConnection('reconnecting');
-      else if (state === 'failed') {
-        setConnection('failed');
-        const id = callRef.current?.id;
-        teardown('The call could not connect. Check your connection and try again.');
-        if (id) void api(`/api/calls/${id}/end`, { method: 'POST', body: { reason: 'failed' } }).catch(() => undefined);
-      } else if (state === 'connecting' || state === 'new') setConnection('connecting');
+      if (state === 'connected') { lostAt.current = 0; everConnected.current = true; setConnection('connected'); }
+      else if (state === 'disconnected' || state === 'failed') { lostAt.current ||= Date.now(); setConnection('reconnecting'); }
+      else if (!lostAt.current) setConnection('connecting');
     };
     return pc;
   };
@@ -189,6 +197,22 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
     } catch {
       /* the connection state handler reports a failure */
     }
+  };
+
+  /** Runs on every poll of a call: tries to get a lost connection back, and ends the call when that is hopeless. */
+  const mend = () => {
+    const pc = pcRef.current, current = callRef.current;
+    if (!pc || !current || !lostAt.current) return;
+    const now = Date.now();
+    if (now - lostAt.current > (everConnected.current ? GIVE_UP_MS.connected : GIVE_UP_MS.never)) {
+      teardown('The call could not connect. Check your connection and try again.');
+      void api(`/api/calls/${current.id}/end`, { method: 'POST', body: { reason: 'failed' } }).catch(() => undefined);
+      return;
+    }
+    // A short blip usually heals by itself. Only the caller makes offers, so the two never talk over each other.
+    if (current.caller_id !== myIdRef.current || now - retriedAt.current < RETRY_MS || (pc.connectionState !== 'failed' && now - lostAt.current < 3000)) return;
+    retriedAt.current = now;
+    void pc.createOffer({ iceRestart: true }).then(offer => pc.setLocalDescription(offer)).then(() => sendSignal('offer', pc.localDescription)).catch(() => undefined);
   };
 
   const handleSignal = async (signal: PollData['signals'][number]) => {
@@ -242,10 +266,14 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
     if (next.status !== current.status) setCurrent(next);
     if (!joinedRef.current) return;
     if (next.status === 'active' && next.caller_id === me && !pcRef.current) void beginNegotiation();
-    for (const signal of data.signals) {
+    // After a while in the background several attempts can be waiting: only the newest offer, and what follows it, counts.
+    const newest = data.signals.reduce((found, signal, index) => (signal.kind === 'offer' ? index : found), 0);
+    for (const [index, signal] of data.signals.entries()) {
       afterRef.current = Math.max(afterRef.current, signal.id);
+      if (index < newest) continue;
       await handleSignal(signal);
     }
+    mend();
   };
 
   const poll = useCallback(async () => {
@@ -253,7 +281,7 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
     polling.current = true;
     try {
       const beat = document.visibilityState === 'visible' && Date.now() - lastBeat.current > 30_000;
-      const data = await api<PollData>('/api/calls/poll', { method: 'POST', body: { callId: joinedRef.current ? callRef.current?.id ?? null : null, after: afterRef.current, ...(beat ? { presence: true } : {}) } });
+      const data = await api<PollData>('/api/calls/poll', { method: 'POST', body: { callId: joinedRef.current ? callRef.current?.id ?? null : null, after: afterRef.current, away: joinedRef.current && document.visibilityState === 'hidden', ...(beat ? { presence: true } : {}) } });
       if (beat) lastBeat.current = Date.now();
       failures.current = 0;
       await applyPoll(data);
@@ -283,9 +311,47 @@ export const CallProvider = ({ children }: { children: ReactNode }) => {
     return () => { stopped = true; clearTimeout(timer); };
   }, [myId, poll, teardown]);
 
+  // Leaving the screen doesn't hang up. The phone may pause us there, so the server is told at once to hold the call.
+  useEffect(() => {
+    const hide = () => {
+      const id = callRef.current?.id;
+      if (!id || !joinedRef.current || document.visibilityState !== 'hidden') return;
+      void fetch('/api/calls/poll', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ callId: id, after: afterRef.current, away: true }) }).catch(() => undefined);
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => document.removeEventListener('visibilitychange', hide);
+  }, []);
+
+  // On a call: keep the phone from pausing it, and repair what it stopped when you come back.
+  const peerName = joined && call ? displayNameOf(call.peer) : '';
+  useEffect(() => {
+    if (!joined) return;
+    const held = holdAudio({ title: peerName, subtitle: 'Lune call', mic: true });
+    let repairing = false;
+    const repair = async () => {
+      if (repairing) return;
+      repairing = true;
+      try {
+        void poll();
+        const stream = localRef.current;
+        for (const old of stream?.getTracks() ?? []) {
+          const fresh = await reviveTrack(old, old.kind === 'audio' ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } } : { video: { facingMode: 'user' } });
+          if (!fresh) continue;
+          if (!stream || localRef.current !== stream) { fresh.stop(); return; }
+          stream.removeTrack(old);
+          stream.addTrack(fresh);
+          await pcRef.current?.getSenders().find(sender => sender.track === old)?.replaceTrack(fresh).catch(() => undefined);
+        }
+      } finally { repairing = false; }
+    };
+    const stop = onAppReturn(() => void repair());
+    return () => { stop(); held.release(); };
+  }, [joined, peerName, poll]);
+
   // Closing the tab hangs up, so the other person is not left on a dead call.
   useEffect(() => {
-    const leave = () => {
+    const leave = (event: PageTransitionEvent) => {
+      if (event.persisted) return;
       const id = callRef.current?.id;
       if (id && joinedRef.current) navigator.sendBeacon?.(`/api/calls/${id}/end`, new Blob(['{}'], { type: 'application/json' }));
     };

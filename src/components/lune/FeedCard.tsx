@@ -114,7 +114,7 @@ const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProps>(({
       )}
     >
       {/* 40px on phones (easier to tap), 32px with a mouse. */}
-      <span className={cn('h-10 w-10 sm:h-8 sm:w-8 rounded-full flex items-center justify-center transition-colors', active ? tones[3] : tones[2])}>
+      <span className={cn('h-10 w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors', active ? tones[3] : tones[2])}>
         <Icon size={17} strokeWidth={1.9} className={cn(fill && active && 'fill-current lune-pop')} />
       </span>
       {count !== undefined && <span className="text-xs font-medium tabular-nums min-w-[1ch]">{count > 0 ? count : ''}</span>}
@@ -457,8 +457,8 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
 
           {/* Reply, repost or quote, like and views on the left; save and tip apart on the right, so a tap on like can't land on them. */}
           {!post.locked && (
-          <div className={cn('flex items-center max-w-md', hasMedia ? 'mt-3 rounded-full bg-white/[0.05] px-2 ring-1 ring-white/10' : 'mt-2.5 -ml-2')}>
-            <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className={cn('flex items-center max-w-md', hasMedia ? 'mt-3 rounded-full bg-white/[0.05] px-1.5 ring-1 ring-white/10 sm:px-2' : 'mt-2.5 -ml-2')}>
+            <div className="flex min-w-0 items-center gap-1 min-[420px]:gap-2.5 sm:gap-3">
             <ActionButton
               icon={MessageCircle}
               tone="lune"
@@ -486,12 +486,12 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
             <ReactionButton likes={post.likes || []} mine={myReaction} signedIn={!!currentUser} disabled={!currentUser || pending} onReact={kind => void react(kind)} />
             {post.views !== undefined && (
               <span title={`${post.views.toLocaleString()} views`} aria-label={`${post.views.toLocaleString()} views`} className="flex items-center gap-1 text-white/40">
-                <span className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center"><BarChart2 size={16} strokeWidth={1.9} /></span>
+                <span className="flex h-10 w-7 sm:h-8 sm:w-8 items-center justify-center"><BarChart2 size={16} strokeWidth={1.9} /></span>
                 <span className="text-xs font-medium tabular-nums">{post.views > 0 ? compactCount(post.views) : ''}</span>
               </span>
             )}
             </div>
-            <div className="ml-auto flex items-center gap-1 pl-3 sm:gap-2">
+            <div className="ml-auto flex items-center pl-1 sm:gap-2 sm:pl-3">
             {currentUser && (
               <ActionButton
                 icon={Bookmark}

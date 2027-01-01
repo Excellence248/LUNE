@@ -2,6 +2,7 @@ import { defineHandler } from 'nitro';
 import { HTTPError, readBody, setCookie } from 'nitro/h3';
 import { clientIp, rateLimit } from '../../../utils/limits';
 import { sql } from '../../../utils/db';
+import { isLocalHost } from '../../../utils/requestGuard';
 import { SESSION_DAYS, WALLET_COOKIE, checkSignature, createWalletSession, isWalletAddress } from '../../../utils/wallet';
 
 interface Body { address?: unknown; nonce?: unknown; signature?: unknown }
@@ -22,7 +23,7 @@ export default defineHandler(async (event) => {
   setCookie(event, WALLET_COOKIE, createWalletSession(profile.id, address), {
     httpOnly: true,
     sameSite: 'lax',
-    secure: event.url.protocol === 'https:',
+    secure: !isLocalHost(event.req.headers.get('host')),
     path: '/',
     maxAge: SESSION_DAYS * 86400,
   });

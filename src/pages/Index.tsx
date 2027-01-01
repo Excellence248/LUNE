@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Layout from '@/components/lune/Layout';
 import FeedCard from '@/components/lune/FeedCard';
 import CreatePost from '@/components/lune/CreatePost';
+import Segmented from '@/components/lune/Segmented';
 import TrendingSidebar from '@/components/lune/TrendingSidebar';
 import { EmptyState } from '@/components/lune/Brand';
 import GettingStarted from '@/components/lune/GettingStarted';
@@ -18,6 +19,8 @@ import { useSocial } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
 
 const FEED_STEP = 10;
+type FeedTab = 'all' | 'following';
+const FEEDS: [FeedTab, string][] = [['all', 'For you'], ['following', 'Following']];
 
 const PostSkeleton = () => (
   <div className="p-5 md:px-6 flex gap-3.5 animate-pulse">
@@ -31,7 +34,7 @@ const PostSkeleton = () => (
 );
 
 const Index = () => {
-  const { posts: allPosts, refreshFeed, loading, feedError, liveStatus, hasMore, loadMore, loadingMore, isFollowing } = useSocial();
+  const { posts: allPosts, refreshFeed, loading, feedError, hasMore, loadMore, loadingMore, isFollowing } = useSocial();
   const [tab, setTab] = useState<'all' | 'following'>('all');
   const sentinel = useRef<HTMLDivElement>(null);
   // Swipe sideways across the feed to switch between For you and Following.
@@ -91,7 +94,7 @@ const Index = () => {
       <PullToRefresh onRefresh={refreshFeed} />
       {waiting.length > 0 && (
         <button type="button" onClick={showNew}
-          className="fixed left-1/2 top-20 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-lune-300/40 bg-lune-500 px-4 py-2 text-sm font-semibold text-snow shadow-[0_8px_30px_-6px_rgba(124,58,237,0.8)] animate-in fade-in slide-in-from-top-2 lg:left-[calc(50%+9rem)]">
+          className="glass-accent fixed left-1/2 top-[calc(8.25rem+env(safe-area-inset-top))] z-40 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold animate-in fade-in slide-in-from-top-2 lg:left-[calc(50%+9rem)]">
           <ArrowUp size={15} />{waiting.length} new {waiting.length === 1 ? 'post' : 'posts'}
           <span className="flex -space-x-2">
             {waiting.slice(0, 3).map(post => <Avatar key={post.id} className="h-5 w-5 ring-2 ring-lune-500"><AvatarImage src={post.profiles?.avatar_url} /><AvatarFallback className="bg-lune-900 text-[8px]">{(post.profiles?.username ?? '?')[0]?.toUpperCase()}</AvatarFallback></Avatar>)}
@@ -99,34 +102,21 @@ const Index = () => {
         </button>
       )}
       <div ref={feedColumn} className="flex-1 w-full max-w-2xl min-w-0 lg:border-x border-white/[0.06] bg-background/40">
-        <div className="sticky top-16 lg:top-[72px] z-30 px-4 md:px-6 h-14 flex items-center justify-between border-b border-white/[0.06] bg-background/75 backdrop-blur-2xl">
-          <div className="flex items-center gap-3">
-            <h1 className="font-display text-lg font-bold">Home</h1>
-            <span className="text-[11px] text-white/40 flex items-center gap-1.5" title={liveStatus === 'live' ? 'Connected to the live feed' : 'The feed also refreshes every 30 seconds'}>
-              <span className={`h-1.5 w-1.5 rounded-full ${liveStatus === 'live' ? 'bg-emerald-400' : 'bg-amber-300'}`} />
-              {liveStatus === 'live' ? 'Live' : liveStatus === 'connecting' ? 'Connecting…' : 'Auto-refresh'}
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
-          <Link to="/watch" className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-lune-300 hover:bg-lune-500/10"><Clapperboard size={16} />Watch</Link>
+        {/* One floating row: which feed, Watch, and refresh. */}
+        <div className="edge-top sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 flex h-14 items-center gap-2 px-3 md:px-6 lg:top-[72px]">
+          <h1 className={user ? 'sr-only' : 'mr-auto font-display text-xl font-bold'}>Home</h1>
+          {user && <Segmented label="Feed" value={tab} onChange={(next: FeedTab) => setTab(next)} options={FEEDS} className="min-w-0 flex-1 sm:mr-auto sm:max-w-xs" />}
+          <Link to="/watch" aria-label="Watch videos" className="glass flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-white transition-transform active:scale-95"><Clapperboard size={17} className="text-lune-300" /><span className="max-[400px]:sr-only">Watch</span></Link>
+          {/* On a touch screen you pull the page down to refresh. */}
           <button
             aria-label="Refresh feed"
             disabled={refreshing || loading}
             onClick={handleRefresh}
-            className="h-9 w-9 rounded-full flex items-center justify-center text-white/50 hover:text-lune-300 hover:bg-white/[0.05] transition-colors disabled:opacity-40"
+            className="glass hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/80 transition-transform hover:text-white active:scale-95 disabled:opacity-40 lg:flex"
           >
             <RefreshCw size={17} className={refreshing ? 'animate-spin' : ''} />
           </button>
-          </div>
         </div>
-
-        {user && (
-          <div className="flex border-b border-white/[0.06] text-sm" role="tablist">
-            {([['all', 'For you'], ['following', 'Following']] as const).map(([value, label]) => (
-              <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`flex-1 py-3 font-medium transition-colors ${tab === value ? 'border-b-2 border-lune-400 text-white' : 'text-white/45 hover:text-white'}`}>{label}</button>
-            ))}
-          </div>
-        )}
 
         <ModerationBanner />
         <StoriesBar />

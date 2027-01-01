@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
+import { holdAudio, onAppReturn, reviveTrack } from '@/lib/liveAudio';
+import { showError, showSuccess } from '@/utils/toast';
 import { createSpaceTransport, type SpaceMessage, type SpaceTransport } from '@/lib/spaces/transport';
 
 /*
@@ -12,12 +14,29 @@ import { createSpaceTransport, type SpaceMessage, type SpaceTransport } from '@/
 
 export type SpaceRole = 'host' | 'speaker' | 'listener';
 export interface SpaceMember {
-  id: string; name: string; avatar: string; role: SpaceRole; hand: boolean; muted: boolean; title?: string;
+  id: string;
+  /** Username and display name, both stamped by the server. */
+  name: string; display?: string; avatar: string;
+  role: SpaceRole; hand: boolean; muted: boolean;
+  /** Helps the host run the space. */
+  cohost?: boolean;
+  /** Their phone paused the app in the background; they keep their place for a few minutes. */
+  away?: boolean;
+  /** When their hand went up, so the queue is first come, first served. */
+  handAt?: number | null;
   /** Set by the server: the member's SFU session, and whether their mic is being sent. */
   media?: { session: string; mic: boolean } | null;
 }
 export type SpaceStatus = 'connecting' | 'live' | 'ended' | 'error';
-export interface LobbySpace { id: string; title: string; hostName: string; hostAvatar: string; startedAt: number; listeners: number; }
+export interface LobbySpace {
+  id: string; title: string; topic?: string | null; hostId?: string; hostName: string; hostAvatar: string; startedAt: number; listeners: number;
+  faces?: { name: string; avatar: string }[];
+}
+/** The space itself, as the server holds it. */
+export interface SpaceInfo { id: string; title: string; topic: string | null; hostId: string; hostName: string; hostAvatar: string; startedAt: number; chat: boolean; requests: boolean; peak: number }
+export interface ChatLine { id: string; from: string; name: string; display?: string; avatar: string; text: string; sending?: boolean }
+export interface Reaction { key: number; from: string; emoji: string }
+export interface SpaceOptions { chat?: boolean; requests?: boolean }
 
 interface TracksResponse {
   sessionDescription?: RTCSessionDescriptionInit; requiresImmediateRenegotiation?: boolean;
@@ -26,8 +45,16 @@ interface TracksResponse {
 /** A speaker's mic this member receives. `mid` is set once the SFU has added it to our connection. */
 interface Pulled { session: string; mid?: string; audio?: HTMLAudioElement }
 interface Me { id: string; name: string; avatar: string; }
-interface Options { host: boolean; title?: string; }
-interface Controls { toggleMute: () => void; raiseHand: () => void; control: (type: string, to?: string) => void; leave: () => void; resume: () => void; }
+interface Options extends SpaceOptions { host: boolean; title?: string; topic?: string | null }
+interface Controls {
+  toggleMute: () => void; raiseHand: () => void; control: (type: string, to?: string) => void; leave: () => void; resume: () => void;
+  answerInvite: (accept: boolean) => void; say: (text: string) => void; unsay: (id: string) => void; react: (emoji: string) => void; setOptions: (next: SpaceOptions) => void;
+}
+
+const MIC: MediaStreamConstraints = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
+const CHAT_KEPT = 200;
+const REACTION_MS = 2600;
+const reason = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
 
 /** The SFU takes no trickled candidates, so wait (briefly) until they are all in the local description. */
 const gathered = (pc: RTCPeerConnection) => new Promise<void>(resolve => {
@@ -38,7 +65,7 @@ const gathered = (pc: RTCPeerConnection) => new Promise<void>(resolve => {
   pc.addEventListener('icegatheringstatechange', check);
 });
 
-export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' }: Options, enabled: boolean) => {
+export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '', topic = null, chat: chatOn, requests: requestsOn }: Options, enabled: boolean) => {
   const [members, setMembers] = useState<SpaceMember[]>([]);
   const [status, setStatus] = useState<SpaceStatus>('connecting');
   const [error, setError] = useState<string | null>(null);
@@ -49,13 +76,23 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
   const [roomTitle, setRoomTitle] = useState(title);
   const [audioBlocked, setAudioBlocked] = useState(false);
 
+  const [info, setInfo] = useState<SpaceInfo | null>(null);
+  const [extras, setExtras] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [invited, setInvited] = useState(false);
+  const [chat, setChat] = useState<ChatLine[]>([]);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [endedAt, setEndedAt] = useState(0);
+
   const controls = useRef<Controls>();
   const meId = me?.id; const meName = me?.name; const meAvatar = me?.avatar;
 
   useEffect(() => {
     if (!enabled || !meId) return;
     let closed = false;
-    const startedAt = Date.now();
+    let options: SpaceOptions = { chat: chatOn, requests: requestsOn };
+    let reactionKey = 0;
+    const fading = new Set<ReturnType<typeof setTimeout>>();
     let transport: SpaceTransport | undefined;
     let mic: MediaStream | null = null;
     let myRole: SpaceRole = host ? 'host' : 'listener';
@@ -70,9 +107,16 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
     const pulled = new Map<string, Pulled>(); // member id -> their mic
     let ops = Promise.resolve(); // the SFU accepts one change per session at a time
 
+    // While a phone holds our microphone back in the background, others see us as muted.
+    let micCut = false;
+    const held = holdAudio({ title: title || 'Live space', subtitle: 'Lune Spaces', mic: host });
+    let heldTitle = title || 'Live space';
+    const describe = (name?: string) => { if (name) heldTitle = name; held.update({ title: heldTitle, subtitle: 'Lune Spaces', mic: canSend() }); };
+
     const canSend = () => myRole !== 'listener';
-    const meta = (): SpaceMember => ({ id: meId, name: meName || 'Guest', avatar: meAvatar || '', role: myRole, hand: myHand, muted: myMuted, title: host ? title : undefined });
-    const lobbyMeta = (): LobbySpace => ({ id: spaceId, title, hostName: meName || 'Host', hostAvatar: meAvatar || '', startedAt, listeners: Math.max(0, current.length - 1) });
+    // Only what we are doing. Who we are is filled in by the server.
+    const meta = () => ({ role: myRole, hand: myHand, muted: myMuted || micCut });
+    const lobbyMeta = () => ({ title, topic, ...options });
     const publish = () => { if (!closed) transport?.track(meta()); };
     const media = <T,>(op: string, body: object = {}) => api<T>(`/api/spaces/${encodeURIComponent(spaceId)}/media`, { method: 'POST', body: { op, ...body } });
     const queue = (job: () => Promise<void>) => { ops = ops.then(job).catch(e => console.warn('space audio', e)); };
@@ -87,10 +131,56 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
       } catch { /* the speaking indicator is cosmetic */ }
     };
 
+    const followMic = (track?: MediaStreamTrack) => {
+      if (!track) return;
+      track.onmute = () => { micCut = true; publish(); };
+      track.onunmute = () => { micCut = false; publish(); };
+      // Taken away while we are on screen (a phone call, say): ask for it again.
+      track.onended = () => { micCut = true; publish(); if (document.visibilityState === 'visible') void repair(); };
+    };
+
+    let repairing = false;
+    /** After a spell in the background, puts back whatever the phone stopped: sound, microphone, connection. */
+    const repair = async () => {
+      if (closed || repairing) return;
+      repairing = true;
+      try {
+        transport?.wake();
+        void ctx?.resume().catch(() => undefined);
+        pulled.forEach(p => { if (p.audio?.paused) void p.audio.play().then(() => setAudioBlocked(false)).catch(() => setAudioBlocked(true)); });
+        const old = mic?.getAudioTracks()[0];
+        if (old && canSend()) {
+          const wasCut = micCut || old.readyState === 'ended';
+          const fresh = await reviveTrack(old, MIC);
+          if (closed || !mic) { fresh?.stop(); return; }
+          if (fresh) {
+            fresh.enabled = !myMuted;
+            old.onmute = old.onunmute = old.onended = null;
+            mic = new MediaStream([fresh]);
+            followMic(fresh); watch(meId, mic);
+            await micTx?.sender.replaceTrack(fresh).catch(() => undefined);
+          }
+          const back = fresh ?? old;
+          micCut = back.readyState === 'ended' || back.muted;
+          if (micCut) setError('Your microphone was taken by another app. Leave and rejoin to speak again.');
+          else if (wasCut) { setError(null); if (!myMuted) showSuccess('Your phone paused your microphone while you were away. It’s back on.'); }
+          publish();
+        }
+        // Give the connection a moment to come back by itself before starting over.
+        const conn = pc;
+        if (conn && ['disconnected', 'failed', 'closed'].includes(conn.connectionState)) {
+          await new Promise(resolve => { setTimeout(resolve, 2500); });
+          if (!closed && pc === conn && conn.connectionState !== 'connected') resetMedia();
+        }
+      } finally { repairing = false; }
+    };
+    const stopReturn = onAppReturn(() => void repair());
+
     const acquireMic = async () => {
       if (mic) return true;
       try {
-        mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        mic = await navigator.mediaDevices.getUserMedia(MIC);
+        followMic(mic.getAudioTracks()[0]);
         mic.getAudioTracks().forEach(t => { t.enabled = !myMuted; });
         watch(meId, mic);
         return true;
@@ -99,7 +189,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
         return false;
       }
     };
-    const releaseMic = () => { mic?.getTracks().forEach(t => t.stop()); mic = null; levels.delete(meId); };
+    const releaseMic = () => { mic?.getTracks().forEach(t => { t.onended = null; t.stop(); }); micCut = false; mic = null; levels.delete(meId); };
 
     const silence = (p: Pulled) => { if (p.audio) { p.audio.pause(); p.audio.srcObject = null; } };
 
@@ -196,6 +286,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
     /** Brings our connection in line with who is speaking: send our mic while we may, receive every live mic. */
     const reconcile = () => {
       if (closed) return;
+      describe();
       const live = current.filter(m => m.id !== meId && m.role !== 'listener' && m.media?.mic && m.media.session);
       for (const [id, p] of [...pulled]) if (!live.some(m => m.id === id && m.media?.session === p.session)) dropPull(id);
       for (const m of live) if (!pulled.has(m.id) && m.media) pull(m.id, m.media.session);
@@ -212,6 +303,8 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
       closed = true;
       if (endTimer) clearTimeout(endTimer);
       clearInterval(meter);
+      fading.forEach(clearTimeout);
+      stopReturn(); held.release();
       pulled.forEach(silence); pulled.clear();
       pc?.close(); pc = null;
       releaseMic();
@@ -222,6 +315,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
       if (closed) return;
       teardown();
       if (message) setError(message);
+      setEndedAt(Date.now()); setInvited(false); setReactions([]);
       setStatus('ended');
     };
 
@@ -231,7 +325,6 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
       const h = current.find(m => m.role === 'host');
       if (h) {
         hostSeen = true;
-        if (h.title) setRoomTitle(h.title);
         if (endTimer) { clearTimeout(endTimer); endTimer = undefined; }
         setStatus(s => (s === 'connecting' ? 'live' : s));
       } else if (hostSeen && !host && !endTimer) {
@@ -245,19 +338,42 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
       stopMic(); releaseMic(); publish();
     };
 
-    const handleControl = async (p: { from: string; type: string; to?: string }) => {
-      if (closed || current.find(m => m.id === p.from)?.role !== 'host') return; // only the host may moderate
+    const becomeSpeaker = async () => {
+      // Nobody is put on air without choosing it: a new speaker always starts muted.
+      myMuted = true;
+      if (!(await acquireMic()) || closed) return;
+      mic?.getAudioTracks().forEach(t => { t.enabled = false; });
+      myRole = 'speaker'; myHand = false; setRole('speaker'); setHand(false); setMuted(true); setInvited(false);
+      publish(); reconcile();
+      showSuccess('You’re a speaker. Unmute when you’re ready to talk.');
+    };
+
+    const showReaction = (from: string, emoji: string) => {
+      const key = ++reactionKey;
+      setReactions(list => [...list.slice(-39), { key, from, emoji }]);
+      const timer = setTimeout(() => { fading.delete(timer); setReactions(list => list.filter(r => r.key !== key)); }, REACTION_MS);
+      fading.add(timer);
+    };
+
+    // The server only passes on controls from the host and co-hosts, each limited to what they may do.
+    const handleControl = async (p: { type: string; to?: string; id?: string }) => {
+      if (closed) return;
+      if (p.type === 'unchat') { setChat(list => list.filter(line => line.id !== p.id)); return; }
       if (p.type === 'end' && !host) { endRoom('The host ended this space.'); return; }
       if (p.to !== meId) return;
       if (p.type === 'promote' && myRole === 'listener') {
-        myMuted = false;
-        if (!(await acquireMic())) return;
-        myRole = 'speaker'; myHand = false; setRole('speaker'); setHand(false); setMuted(false);
-        publish(); reconcile();
+        // They asked to speak, so bring them up; otherwise it is an invitation they can turn down.
+        if (myHand) await becomeSpeaker(); else setInvited(true);
       } else if (p.type === 'demote' && myRole === 'speaker') {
-        becomeListener();
+        becomeListener(); showSuccess('You’re back in the audience.');
+      } else if (p.type === 'demote') {
+        setInvited(false);
       } else if (p.type === 'mute' && myRole !== 'listener') {
         myMuted = true; setMuted(true); mic?.getAudioTracks().forEach(t => { t.enabled = false; }); publish();
+      } else if (p.type === 'lower' && myHand) {
+        myHand = false; setHand(false); publish();
+      } else if (p.type === 'cohost') {
+        showSuccess('You’re a co-host now. You can bring people up, mute and remove.');
       }
     };
 
@@ -270,10 +386,25 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
       },
       raiseHand: () => { if (myRole !== 'listener') return; myHand = !myHand; setHand(myHand); publish(); },
       control: (type, to) => {
-        if (myRole !== 'host') return;
-        transport?.send('control', { type }, to);
-        if (type === 'end') setTimeout(() => endRoom(), 300); // let the broadcast leave first
+        const sent = transport?.send('control', { type }, to);
+        // The broadcast leaves first; if it can't, closing the room ends it for everyone a few seconds later.
+        if (type === 'end') void sent?.catch(() => undefined).finally(() => endRoom());
+        else void sent?.catch(e => showError(reason(e, 'That didn’t go through. Try again.')));
       },
+      answerInvite: accept => { setInvited(false); if (accept && myRole === 'listener') void becomeSpeaker(); },
+      say: text => {
+        const line: ChatLine = { id: crypto.randomUUID(), from: meId, name: meName || '', avatar: meAvatar || '', text, sending: true };
+        setChat(list => [...list.slice(1 - CHAT_KEPT), line]);
+        void transport?.send('chat', { id: line.id, text }).then(
+          () => setChat(list => list.map(l => (l.id === line.id ? { ...l, sending: false } : l))),
+          e => { setChat(list => list.filter(l => l.id !== line.id)); showError(reason(e, 'Your message wasn’t sent. Try again.')); });
+      },
+      unsay: id => {
+        setChat(list => list.filter(l => l.id !== id));
+        void transport?.send('control', { type: 'unchat', id }).catch(e => showError(reason(e, 'It’s still visible to others. Try again.')));
+      },
+      react: emoji => { showReaction(meId, emoji); void transport?.send('reaction', { emoji }).catch(() => undefined); },
+      setOptions: next => { options = { ...options, ...next }; setInfo(i => i && { ...i, ...next }); publish(); },
       leave: () => endRoom(),
       resume: () => { pulled.forEach(p => { void p.audio?.play().then(() => setAudioBlocked(false)); }); void ctx?.resume(); },
     };
@@ -282,30 +413,47 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '' 
       if (host && !(await acquireMic())) { if (!closed) setStatus('error'); return; }
       if (closed) { releaseMic(); return; }
       const onMessage = ({ from, to, event, payload }: SpaceMessage) => {
-        if (event === 'control') void handleControl({ from, type: String(payload.type), to: to ?? undefined });
+        if (event === 'control') void handleControl({ type: String(payload.type), to: to ?? undefined, id: payload.id ? String(payload.id) : undefined });
+        else if (event === 'reaction') showReaction(from, String(payload.emoji));
+        else if (event === 'chat') {
+          const { id, text, name, display, avatar } = payload as Record<string, string>;
+          setChat(list => (list.some(l => l.id === id) ? list : [...list.slice(1 - CHAT_KEPT), { id, from, name, display, avatar, text }]));
+        }
       };
-      transport = createSpaceTransport<SpaceMember>(spaceId, {
+      transport = createSpaceTransport<SpaceMember, SpaceInfo>(spaceId, {
         lobby: host ? lobbyMeta : undefined,
+        onRoom: (next, on) => { setExtras(on); if (next?.title) { setInfo({ ...next, chat: next.chat !== false, requests: next.requests !== false }); setRoomTitle(next.title); describe(next.title); } },
+        onOffline: setOffline,
         onMembers: onSync,
         onMessage,
         onReady: () => {
           if (!host) endTimer = setTimeout(() => { if (!hostSeen) endRoom('This space is not live right now.'); }, 7000);
         },
-        onError: message => { if (!closed) { setError(message); setStatus('error'); } },
+        onError: message => { if (!closed) { teardown(); setError(message); setStatus('error'); } },
       });
       publish();
     })();
 
     return () => { if (!closed) teardown(); controls.current = undefined; };
-  }, [spaceId, meId, meName, meAvatar, host, title, enabled]);
+  // The name, picture and settings are read once: changing them must not drop the connection.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceId, meId, host, enabled]);
 
   return {
-    members, status, error, role, muted, hand, speaking, roomTitle, audioBlocked,
+    members, status, error, role, muted, hand, speaking, roomTitle, audioBlocked, info, extras, offline, invited, chat, reactions, endedAt,
     toggleMute: useCallback(() => controls.current?.toggleMute(), []),
     raiseHand: useCallback(() => controls.current?.raiseHand(), []),
     promote: useCallback((id: string) => controls.current?.control('promote', id), []),
     demote: useCallback((id: string) => controls.current?.control('demote', id), []),
     forceMute: useCallback((id: string) => controls.current?.control('mute', id), []),
+    lowerHand: useCallback((id: string) => controls.current?.control('lower', id), []),
+    remove: useCallback((id: string) => controls.current?.control('remove', id), []),
+    setCohost: useCallback((id: string, on: boolean) => controls.current?.control(on ? 'cohost' : 'uncohost', id), []),
+    answerInvite: useCallback((accept: boolean) => controls.current?.answerInvite(accept), []),
+    say: useCallback((text: string) => controls.current?.say(text), []),
+    unsay: useCallback((id: string) => controls.current?.unsay(id), []),
+    react: useCallback((emoji: string) => controls.current?.react(emoji), []),
+    setOptions: useCallback((next: SpaceOptions) => controls.current?.setOptions(next), []),
     end: useCallback(() => controls.current?.control('end'), []),
     leave: useCallback(() => controls.current?.leave(), []),
     resumeAudio: useCallback(() => controls.current?.resume(), []),
@@ -319,7 +467,7 @@ export const useSpacesLobby = () => {
   useEffect(() => {
     let active = true;
     const load = () => api<LobbySpace[]>('/api/spaces').then(
-      list => { if (active) { setSpaces(list.sort((a, b) => b.startedAt - a.startedAt)); setConnected(true); } },
+      list => { if (active) { setSpaces(list); setConnected(true); } },
       () => { if (active) setConnected(false); },
     );
     void load();

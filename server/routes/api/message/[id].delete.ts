@@ -3,6 +3,7 @@ import { HTTPError, getRouterParam } from 'nitro/h3';
 import { uuidParam } from '../../../utils/admin';
 import { requireViewer } from '../../../utils/auth';
 import { sql } from '../../../utils/db';
+import { rateLimit } from '../../../utils/limits';
 import { messageFeatures } from '../../../utils/messages';
 
 // Deletes a message for everyone. Only the sender can. The message stays in the conversation as
@@ -10,6 +11,7 @@ import { messageFeatures } from '../../../utils/messages';
 // replaced by a single empty byte, since the database does not allow none).
 export default defineHandler(async (event) => {
   const { profile } = await requireViewer(event);
+  await rateLimit('delete', profile.id);
   const id = uuidParam(getRouterParam(event, 'id'));
   const features = await messageFeatures();
   if (!features.deletes) throw new HTTPError('Deleting messages isn’t available yet. Please try again soon.', { status: 503 });

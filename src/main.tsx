@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import ErrorBoundary from "./components/ErrorBoundary";
 import "./globals.css";
+import "./lib/glass";
 import { registerServiceWorker } from "./hooks/usePush";
 import { rememberReferral } from "./hooks/useReferral";
 

@@ -3,6 +3,7 @@ import { getQuery } from 'nitro/h3';
 import { getViewer } from '../../utils/auth';
 import { sql } from '../../utils/db';
 import { feedFeatures } from '../../utils/feed';
+import { clientIp, rateLimit } from '../../utils/limits';
 import { lockedSql } from '../../utils/subscriptions';
 
 // ?q= searches post text (a leading # finds hashtags) and communities. People come from /api/profiles?q=.
@@ -19,6 +20,8 @@ export default defineHandler(async (event) => {
   const features = await feedFeatures();
   const viewer = await getViewer(event);
   const me = viewer?.profile.id ?? null;
+  // A text search reads many posts, and guests can use it too.
+  await rateLimit('search', me ?? clientIp(event));
   const term = q.replace(/^[#@]/, '');
   const like = `%${term.replace(/[\\%_]/g, c => `\\${c}`)}%`;
   // "#solana" must match the whole tag, not "#solanaX".
