@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { subscribePointer } from '@/lib/pointer';
 
 /**
@@ -26,6 +26,8 @@ const starShadows = (count: number, seed: number, palette: string[]) => {
 };
 
 const CosmicFX = () => {
+  const space = useRef<HTMLDivElement>(null);
+  const aura = useRef<HTMLDivElement>(null);
   const layers = useMemo(
     () => [
       { size: 1, depth: 6, shadows: starShadows(220, 7, ['rgba(255,255,255,.35)', 'rgba(216,190,255,.3)']) },
@@ -51,6 +53,11 @@ const CosmicFX = () => {
 
     const unsubscribe = subscribePointer(pointer => {
       if (!pointer.active) return false;
+      // Set on these two elements only. On <html> they made the browser restyle the whole page on every move.
+      space.current?.style.setProperty('--cursor-nx', pointer.nx.toFixed(4));
+      space.current?.style.setProperty('--cursor-ny', pointer.ny.toFixed(4));
+      aura.current?.style.setProperty('--cursor-x', `${pointer.x}px`);
+      aura.current?.style.setProperty('--cursor-y', `${pointer.y}px`);
       const target = document.elementFromPoint(pointer.x, pointer.y) as HTMLElement | null;
 
       const spot = target?.closest<HTMLElement>('.lune-card, .lune-spot');
@@ -86,7 +93,7 @@ const CosmicFX = () => {
 
   return (
     <>
-      <div aria-hidden className="lune-space">
+      <div ref={space} aria-hidden className="lune-space">
         <div className="lune-nebula" />
         {layers.map((l, i) => (
           <div key={i} className="lune-starlayer" style={{ ['--depth' as string]: `${l.depth}px` }}>
@@ -100,7 +107,7 @@ const CosmicFX = () => {
         <span className="lune-shooting-star lune-shooting-star--late" />
         <div className="lune-grain" />
       </div>
-      <div aria-hidden className="lune-cursor-aura" />
+      <div ref={aura} aria-hidden className="lune-cursor-aura" />
     </>
   );
 };

@@ -40,17 +40,14 @@ const schedule = () => {
 };
 
 const onMove = (event: PointerEvent) => {
+  // A finger sliding is scrolling, not pointing: following it cost work on every frame of a scroll.
+  if (event.type === 'pointermove' && event.pointerType === 'touch') return;
   state.x = event.clientX;
   state.y = event.clientY;
   state.nx = (event.clientX / window.innerWidth) * 2 - 1;
   state.ny = (event.clientY / window.innerHeight) * 2 - 1;
   state.active = true;
   state.lastMove = performance.now();
-  const root = document.documentElement.style;
-  root.setProperty('--cursor-x', `${event.clientX}px`);
-  root.setProperty('--cursor-y', `${event.clientY}px`);
-  root.setProperty('--cursor-nx', state.nx.toFixed(4));
-  root.setProperty('--cursor-ny', state.ny.toFixed(4));
   schedule();
 };
 
