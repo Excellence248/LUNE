@@ -16,8 +16,6 @@ export interface SpaceMessage {
 interface PollResult<M, R> {
   members: M[];
   room: R | null;
-  /** Whether chat, reactions and removing people are switched on (a database update the site may not have yet). */
-  extras: boolean;
   signals: { id: number; from_id: string; to_id: string | null; event: SpaceMessage['event']; payload: Record<string, unknown> }[];
   last: number;
 }
@@ -25,7 +23,7 @@ interface PollResult<M, R> {
 interface TransportOptions<M, R> {
   /** Extra listing details while hosting, read on every poll so the listener count stays fresh. */
   lobby?: () => object;
-  onRoom: (room: R | null, extras: boolean) => void;
+  onRoom: (room: R | null) => void;
   /** The connection dropped (true) or came back (false) after we were in. */
   onOffline: (offline: boolean) => void;
   onMembers: (members: M[]) => void;
@@ -68,8 +66,8 @@ export const createSpaceTransport = <M, R>(spaceId: string, { lobby, onRoom, onO
       failures = 0;
       // A full page means more are waiting; continue from the last one received.
       after = ready && data.signals.length === PAGE ? data.signals[PAGE - 1].id : data.last;
-      const room = JSON.stringify([data.room, data.extras]);
-      if (room !== lastRoom) { lastRoom = room; onRoom(data.room, data.extras); }
+      const room = JSON.stringify(data.room);
+      if (room !== lastRoom) { lastRoom = room; onRoom(data.room); }
       const members = JSON.stringify(data.members);
       if (members !== lastMembers) { lastMembers = members; onMembers(data.members); }
       // Of what was sent before we joined, only the last couple of minutes of chat is for us.

@@ -4,7 +4,7 @@ import { requireAdultViewer } from '../../../../utils/auth';
 import { rateLimit } from '../../../../utils/limits';
 import { sql } from '../../../../utils/db';
 import { enforceCivility } from '../../../../utils/moderation';
-import { SPACE_REACTIONS, cutAudio, requireSpaces, spaceParam } from '../../../../utils/spaces';
+import { SPACE_REACTIONS, cutAudio, spaceParam } from '../../../../utils/spaces';
 
 interface Body { event?: unknown; to?: unknown; payload?: { type?: unknown; id?: unknown; text?: unknown; emoji?: unknown } }
 
@@ -32,17 +32,17 @@ export default defineHandler(async (event) => {
       exists (select 1 from public.space_members m where m.space_id = l.space_id and m.member_id = ${profile.id} and m.last_seen > now() - interval '10 seconds' and m.meta->>'cohost' = 'true') as cohost
     from public.spaces_live l where l.space_id = ${space}`;
   const isHost = room?.host_id === profile.id;
-  const post = (kind: 'control' | 'chat' | 'reaction', to: string | null, content: object) => sql`
+  // Everything is stored as 'control', the kind the table has always taken; `type` says what it is.
+  const post = (to: string | null, content: { type: string } & Record<string, unknown>) => sql`
     insert into public.space_signals (space_id, from_id, to_id, event, payload)
-    values (${space}, ${profile.id}, ${to}, ${kind}, ${JSON.stringify(content)}::jsonb)`;
+    values (${space}, ${profile.id}, ${to}, 'control', ${JSON.stringify(content)}::jsonb)`;
 
   if (body.event === 'chat' || body.event === 'reaction') {
-    await requireSpaces();
     if (!room?.here) throw new HTTPError('Join the space first.', { status: 409 });
     if (body.event === 'reaction') {
       await rateLimit('spaceReact', profile.id);
       if (!SPACE_REACTIONS.includes(payload.emoji as string)) throw new HTTPError('Unknown reaction.', { status: 400 });
-      await post('reaction', null, { emoji: payload.emoji });
+      await post(null, { type: 'reaction', emoji: payload.emoji });
       return { ok: true };
     }
     await rateLimit('spaceChat', profile.id);
@@ -53,7 +53,7 @@ export default defineHandler(async (event) => {
     const [{ allowed }] = await sql`select public.has_permission(${profile.id}, 'post.create') as allowed`;
     if (!allowed) throw new HTTPError('Your account can’t chat right now.', { status: 403 });
     await enforceCivility(profile.id, 'message', text);
-    await post('chat', null, { id: payload.id, text, name: profile.username, display: profile.display_name, avatar: profile.avatar_url });
+    await post(null, { type: 'chat', id: payload.id, text, name: profile.username, display: profile.display_name, avatar: profile.avatar_url });
     return { ok: true };
   }
 
@@ -62,12 +62,12 @@ export default defineHandler(async (event) => {
   if (!MODERATE.includes(type) && !HOST_ONLY.includes(type)) throw new HTTPError('Unknown control', { status: 400 });
   if (!isHost && !(room?.cohost && MODERATE.includes(type))) throw new HTTPError('Only the host can do that.', { status: 403 });
 
-  if (type === 'end') { await post('control', null, { type }); return { ok: true }; }
+  if (type === 'end') { await post(null, { type }); return { ok: true }; }
   if (type === 'unchat') {
     if (typeof payload.id !== 'string' || !UUID.test(payload.id)) throw new HTTPError('Invalid message.', { status: 400 });
-    await post('control', null, { type, id: payload.id });
+    await post(null, { type, id: payload.id });
     // Anyone who hasn't fetched the line yet never will.
-    await sql`delete from public.space_signals where space_id = ${space} and event = 'chat' and payload->>'id' = ${payload.id}`;
+    await sql`delete from public.space_signals where space_id = ${space} and payload->>'type' = 'chat' and payload->>'id' = ${payload.id}`;
     return { ok: true };
   }
 
@@ -83,11 +83,12 @@ export default defineHandler(async (event) => {
   const flags: Record<string, object> = { promote: { promoted: true }, demote: { promoted: false, cohost: false }, cohost: { promoted: true, cohost: true }, uncohost: { cohost: false } };
   if (flags[type]) await sql`update public.space_members set meta = meta || ${JSON.stringify(flags[type])}::jsonb where space_id = ${space} and member_id = ${to}`;
   if (type === 'remove') {
-    await requireSpaces();
-    await sql`insert into public.space_bans (space_id, member_id) values (${space}, ${to}) on conflict do nothing`;
+    await sql`
+      update public.spaces_live set lobby = jsonb_set(lobby, '{banned}', coalesce(lobby->'banned', '[]'::jsonb) || to_jsonb(${to}::text))
+      where space_id = ${space} and not coalesce(lobby->'banned', '[]'::jsonb) ? ${to}`;
     await sql`delete from public.space_members where space_id = ${space} and member_id = ${to}`;
     if (targetMeta?.media?.session) await cutAudio(targetMeta.media.session);
   }
-  await post('control', to, { type });
+  await post(to, { type });
   return { ok: true };
 });

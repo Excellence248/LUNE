@@ -6,7 +6,7 @@ import { sql } from '../../../utils/db';
 export default defineHandler(async (event) => {
   event.res.headers.set('Cache-Control', 'no-store');
   const rows = await sql`
-    select l.lobby, l.host_id, count(m.member_id)::int as people,
+    select l.lobby - 'banned' as lobby, l.host_id, count(m.member_id)::int as people,
       coalesce((array_agg(jsonb_build_object('name', m.meta->>'name', 'avatar', m.meta->>'avatar') order by (m.meta->>'role' = 'speaker') desc, m.member_id)
         filter (where m.member_id <> l.host_id))[1:4], '{}') as faces
     from public.spaces_live l

@@ -40,7 +40,7 @@ export const PersonSheet = ({ person, me, room, canModerate, onReport, onRemove,
     person.role === 'speaker' && !person.muted && { icon: MicOff, label: 'Mute', run: act(() => room.forceMute(person.id)) },
     isHost && person.role === 'speaker' && { icon: person.cohost ? ShieldOff : ShieldCheck, label: person.cohost ? 'Stop being co-host' : 'Make co-host', run: act(() => room.setCohost(person.id, !person.cohost)) },
     person.role === 'speaker' && { icon: ArrowDownToLine, label: 'Move to audience', run: act(() => room.demote(person.id)) },
-    room.extras && { icon: UserX, label: 'Remove from space', danger: true, run: act(onRemove) },
+    { icon: UserX, label: 'Remove from space', danger: true, run: act(onRemove) },
   ];
   const actions = options.filter((action): action is Action => !!action);
 

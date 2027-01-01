@@ -30,7 +30,7 @@ const ActiveRoom = ({ space, onChange }: { space: ActiveSpace; onChange: (room: 
   const room = useSpaceRoom(space.id, me, { host: space.host, title: space.title, topic: space.topic, chat: space.chat, requests: space.requests }, !!me);
   // The state values only change when the room does, and the actions are stable, so this does not loop.
   useEffect(() => { onChange(room); }, [room.members, room.status, room.error, room.role, room.muted, room.hand, room.speaking, room.roomTitle, room.audioBlocked,
-    room.info, room.extras, room.offline, room.invited, room.chat, room.reactions, room.endedAt]);
+    room.info, room.offline, room.invited, room.chat, room.reactions, room.endedAt]);
   return null;
 };
 

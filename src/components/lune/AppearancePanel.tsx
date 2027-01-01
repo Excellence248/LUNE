@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Check, ImagePlus, Loader2, Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DEFAULT_CHAT_PRESET, PRESETS, backgroundCss, prepareBackground, resetAppearance, setAppearance, useAppearance, type Background } from '@/lib/appearance';
+import GlassRange from '@/components/lune/GlassRange';
 import { cn } from '@/lib/utils';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { setGlassChoice, useGlassChoice, type GlassChoice } from '@/lib/glass';
@@ -115,9 +116,9 @@ const AppearancePanel = () => {
           <p className="text-sm text-white/45">How far you swipe or pull, and how long you hold, before Lune reacts: pull to refresh, swipe between tabs and pictures, swipe to reply, hold a message or the like button, and stories. Slide left if gestures go off by accident, right if they feel slow.</p>
         </div>
         <div className="space-y-2">
-          <input type="range" min={1} max={5} step={1} value={sensitivity} onChange={event => setGestureSensitivity(Number(event.target.value) as GestureSensitivity)}
+          <GlassRange min={1} max={5} step={1} value={sensitivity} onChange={event => setGestureSensitivity(Number(event.target.value) as GestureSensitivity)}
             aria-label="Gesture sensitivity" aria-valuetext={SENSITIVITY_STEPS[sensitivity - 1].label}
-            className="h-2 w-full cursor-pointer appearance-none rounded-full bg-white/10 accent-lune-400" />
+            className="w-full" />
           <div className="flex justify-between text-[11px] text-white/45" aria-hidden>
             {SENSITIVITY_STEPS.map(step => (
               <button key={step.value} type="button" tabIndex={-1} onClick={() => setGestureSensitivity(step.value)} className={cn('w-14 text-center transition-colors', sensitivity === step.value ? 'font-semibold text-lune-200' : 'hover:text-white/70')}>{step.label}</button>
@@ -163,10 +164,9 @@ const AppearancePanel = () => {
             {current.kind !== 'default' && (
               <label className="flex items-center gap-3 text-sm text-white/60">
                 <span className="w-24 shrink-0">Darken</span>
-                <input
-                  type="range" min={0} max={80} step={5} value={Math.round(appearance[dim] * 100)} aria-label={`${title} darkness`}
+                <GlassRange min={0} max={80} step={5} value={Math.round(appearance[dim] * 100)} aria-label={`${title} darkness`}
                   onChange={event => { try { setAppearance({ [dim]: Number(event.target.value) / 100 }); } catch { /* storage full */ } }}
-                  className="h-1.5 flex-1 cursor-pointer accent-purple-400"
+                  className="min-w-0 flex-1"
                 />
                 <span className="w-10 text-right tabular-nums text-white/45">{Math.round(appearance[dim] * 100)}%</span>
               </label>

@@ -47,6 +47,41 @@ const sheetVariants = cva(
   },
 );
 
+/** The little bar at the top of a bottom sheet: pull it down to close the sheet, as on a phone. */
+const SheetGrabber = ({ onClose }: { onClose: () => void }) => {
+  const start = React.useRef<{ y: number; at: number } | null>(null);
+  const sheet = (event: React.PointerEvent) => event.currentTarget.closest<HTMLElement>("[role=dialog]");
+  const end = (event: React.PointerEvent, cancelled = false) => {
+    const from = start.current, el = sheet(event);
+    start.current = null;
+    if (!from || !el) return;
+    const pulled = event.clientY - from.y;
+    const flicked = pulled > 30 && pulled / Math.max(1, event.timeStamp - from.at) > 0.5;
+    if (!cancelled && (pulled > 110 || flicked)) { onClose(); return; }
+    el.style.transition = "transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)";
+    el.style.transform = "";
+  };
+  return (
+    <div
+      aria-hidden
+      className="absolute inset-x-14 top-0 z-10 hidden h-7 touch-none justify-center pt-2 [@media(pointer:coarse)]:flex"
+      onPointerDown={event => { start.current = { y: event.clientY, at: event.timeStamp }; event.currentTarget.setPointerCapture(event.pointerId); }}
+      onPointerMove={event => {
+        const el = sheet(event);
+        if (!start.current || !el) return;
+        const pulled = event.clientY - start.current.y;
+        el.style.transition = "none";
+        // Upwards it only gives a little.
+        el.style.transform = `translateY(${pulled > 0 ? pulled : pulled * 0.12}px)`;
+      }}
+      onPointerUp={event => end(event)}
+      onPointerCancel={event => end(event, true)}
+    >
+      <span className="h-[5px] w-9 rounded-full bg-white/25" />
+    </div>
+  );
+};
+
 interface SheetContentProps
   extends
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
@@ -55,7 +90,9 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
+>(({ side = "right", className, children, ...props }, ref) => {
+  const close = React.useRef<HTMLButtonElement>(null);
+  return (
   <SheetPortal>
     <SheetOverlay />
     <SheetPrimitive.Content
@@ -63,14 +100,16 @@ const SheetContent = React.forwardRef<
       className={cn(sheetVariants({ side }), className)}
       {...props}
     >
+      {side === "bottom" && <SheetGrabber onClose={() => close.current?.click()} />}
       {children}
-      <SheetPrimitive.Close className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-white/70 transition-colors after:absolute after:-inset-1 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
+      <SheetPrimitive.Close ref={close} className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-white/70 transition-colors after:absolute after:-inset-1 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </SheetPrimitive.Close>
     </SheetPrimitive.Content>
   </SheetPortal>
-));
+  );
+});
 SheetContent.displayName = SheetPrimitive.Content.displayName;
 
 const SheetHeader = ({

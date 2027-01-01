@@ -45,7 +45,7 @@ export const useGestureSensitivity = () =>
 export const gesture = (base: number) => Math.round(base * SCALE[getGestureSensitivity()]);
 
 /** Elements that handle their own sideways swipes (or text), where a tab swipe must not start. */
-const OWN_SWIPES = 'input, textarea, select, [contenteditable="true"], [data-no-tab-swipe], .tg-row, .lune-carousel';
+const OWN_SWIPES = 'input, textarea, select, [contenteditable="true"], [data-no-tab-swipe], .tg-row, .lune-carousel, [data-no-swipe]';
 
 /**
  * Swipe left or right across `ref` to move to the next or previous tab, like the X and WhatsApp apps.
