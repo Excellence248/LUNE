@@ -10,6 +10,23 @@ export const bellsReady = async () => {
   return cached.ready;
 };
 
+/** Tells the people who asked to be reminded that a planned space has started. Never throws. */
+export const notifySpaceReminders = async (hostId: string, spaceId: string, title: string) => {
+  try {
+    const link = `/spaces/${spaceId}`;
+    // Someone whose bell already rang for this space isn't told twice.
+    const recipients = await sql`
+      insert into public.notifications (user_id, actor_id, type, link)
+      select r.member_id, ${hostId}, 'bell_live', ${link} from public.space_reminders r
+      where r.space_id = ${spaceId} and r.member_id <> ${hostId} and not public.is_blocked_between(r.member_id, ${hostId})
+        and not exists (select 1 from public.notifications n where n.user_id = r.member_id and n.type = 'bell_live' and n.link = ${link})
+      order by r.created_at limit ${MAX_RECIPIENTS} returning user_id`;
+    if (!recipients.length) return;
+    const { name } = await nameOf(hostId);
+    await Promise.allSettled(recipients.map(row => pushTo(row.user_id as string, { title: `${name} is live`, body: title || 'The space you asked about has started', url: link, tag: `space:${spaceId}`, category: 'bells' })));
+  } catch { /* a failed alert never blocks the space */ }
+};
+
 /** One post, story or live room reaches at most this many people, so a very popular account can't hold a request up. */
 const MAX_RECIPIENTS = 300;
 

@@ -1,5 +1,6 @@
 import { defineHandler } from 'nitro';
 import { sql } from '../utils/db';
+import { spacesReady } from '../utils/spaces';
 
 // Link previews. When a Lune link (a post, article, profile or community) is pasted into WhatsApp, Telegram, X,
 // Discord, Slack and the like, their crawler asks for the page and reads its title, description and
@@ -7,7 +8,7 @@ import { sql } from '../utils/db';
 // these crawlers only we answer with a small page that has the right tags. Everyone else, and any
 // failure, simply carries on to the normal app: this never changes what a member sees.
 const CRAWLER = /facebookexternalhit|whatsapp|twitterbot|telegrambot|discordbot|slackbot|slack-imgproxy|linkedinbot|pinterest|skypeuripreview|applebot|googlebot|bingbot|embedly|vkshare|redditbot/i;
-const ROUTE = /^\/(post|articles|profile|communities)\/([^/?#]+)$/;
+const ROUTE = /^\/(post|articles|spaces|profile|communities)\/([^/?#]+)$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const escape = (text: string) => text.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] as string);
@@ -24,6 +25,16 @@ const load = async (kind: string, key: string): Promise<Card | null> => {
     const who = post.profiles?.display_name || post.profiles?.username || 'Someone';
     if (post.locked) return { title: `${who} on Lune`, description: 'A post for subscribers on Lune.', image: post.profiles?.avatar_url || '' };
     return { title: `${who} on Lune`, description: post.content || 'Shared a picture on Lune.', image: post.images?.[0] || post.image_url || post.profiles?.avatar_url || '' };
+  }
+  if (kind === 'spaces') {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(key)) return null;
+    const [live] = await sql`select lobby from public.spaces_live where space_id = ${key} and last_seen > now() - interval '20 seconds'`;
+    const lobby = live?.lobby as { title?: string; hostName?: string; hostAvatar?: string } | undefined;
+    if (lobby) return { title: lobby.title || 'A live space', description: `Live now with @${lobby.hostName} on Lune. Tap to listen in.`, image: lobby.hostAvatar || '' };
+    const [planned] = (await spacesReady())
+      ? await sql`select s.title, p.username, public.avatar_src(p) as avatar from public.spaces_scheduled s join public.profiles p on p.id = s.host_id where s.space_id = ${key} and s.started_at is null`
+      : [];
+    return planned ? { title: planned.title as string, description: `A live audio space with @${planned.username}, coming up on Lune.`, image: (planned.avatar as string) || '' } : null;
   }
   if (kind === 'articles') {
     if (!UUID.test(key)) return null;

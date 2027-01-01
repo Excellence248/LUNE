@@ -43,6 +43,10 @@ export const LIMITS = {
   delete: [120, 600],
   accountDelete: [5, 3600],
   search: [300, 600],
+  spaceChat: [30, 60],
+  spaceReact: [60, 60],
+  spaceSchedule: [20, 3600],
+  spaceRemind: [60, 600],
   articleSave: [400, 3600],
   articlePublish: [10, 3600],
 } as const satisfies Record<string, readonly [number, number]>;

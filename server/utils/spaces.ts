@@ -1,4 +1,32 @@
 import { HTTPError, getRouterParam, type H3Event } from 'nitro/h3';
+import { sql } from './db';
+
+let cached: { at: number; ready: boolean } | null = null;
+/** True once migration 20270102_spaces.sql is applied (chat, reactions, removing people, planned spaces). */
+export const spacesReady = async () => {
+  if (cached && Date.now() - cached.at < (cached.ready ? 3600_000 : 30_000)) return cached.ready;
+  const [row] = await sql`select to_regclass('public.spaces_scheduled') is not null as ready`;
+  cached = { at: Date.now(), ready: !!row?.ready };
+  return cached.ready;
+};
+export const requireSpaces = async () => {
+  if (!(await spacesReady())) throw new HTTPError('That isn’t available yet. Please try again soon.', { status: 503 });
+};
+
+export const SPACE_TOPICS = ['Crypto', 'Music', 'Tech', 'Art', 'Gaming', 'Business', 'Sports', 'Life'];
+export const SPACE_REACTIONS = ['❤️', '👏', '😂', '🔥', '💯', '🎉'];
+export const spaceTitle = (value: unknown) => (typeof value === 'string' ? [...value.replace(/[\p{Cc}\s]+/gu, ' ').trim()].slice(0, 80).join('') : '');
+export const spaceTopic = (value: unknown) => (typeof value === 'string' && SPACE_TOPICS.includes(value) ? value : null);
+
+/** Best effort: stops all audio to and from someone who was removed, even if their app ignores the message. */
+export const cutAudio = async (session: string) => {
+  try {
+    const path = `/sessions/${encodeURIComponent(session)}`;
+    const { tracks = [] } = await sfu<{ tracks?: { mid?: string }[] }>('GET', path);
+    const mids = tracks.flatMap(track => (track.mid ? [{ mid: track.mid }] : []));
+    if (mids.length) await sfu('PUT', `${path}/tracks/close`, { tracks: mids, force: true });
+  } catch { /* they are out of the room either way */ }
+};
 
 export const spaceParam = (event: H3Event) => {
   const id = getRouterParam(event, 'id') ?? '';
@@ -13,7 +41,7 @@ const REALTIME = 'https://rtc.live.cloudflare.com/v1';
  * once and it forwards to every listener, so nobody's upload grows with the audience.
  * Needs REALTIME_SFU_APP_ID and REALTIME_SFU_BEARER_TOKEN (the app secret, server-only).
  */
-export const sfu = async <T>(method: 'POST' | 'PUT', path: string, body?: object): Promise<T> => {
+export const sfu = async <T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: object): Promise<T> => {
   const app = process.env.REALTIME_SFU_APP_ID, secret = process.env.REALTIME_SFU_BEARER_TOKEN;
   if (!app || !secret) throw new HTTPError('Audio is not set up on this server yet.', { status: 503 });
   const res = await fetch(`${REALTIME}/apps/${app}${path}`, {

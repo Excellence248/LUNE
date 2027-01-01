@@ -7,7 +7,7 @@ import { useSpaceRoom } from '@/lib/spaces/useSpaceRoom';
  * around Lune. The Space page shows it in full; everywhere else a mini-player shows it small.
  */
 
-export interface ActiveSpace { id: string; host: boolean; title?: string }
+export interface ActiveSpace { id: string; host: boolean; title?: string; topic?: string | null; chat?: boolean; requests?: boolean }
 export type SpaceRoom = ReturnType<typeof useSpaceRoom>;
 
 interface SpaceControl {
@@ -27,9 +27,10 @@ const SpaceContext = createContext<SpaceControl | null>(null);
 const ActiveRoom = ({ space, onChange }: { space: ActiveSpace; onChange: (room: SpaceRoom) => void }) => {
   const { user } = useWallet();
   const me = useMemo(() => (user ? { id: user.id, name: user.username, avatar: user.avatar } : null), [user?.id, user?.username, user?.avatar]);
-  const room = useSpaceRoom(space.id, me, { host: space.host, title: space.title }, !!me);
+  const room = useSpaceRoom(space.id, me, { host: space.host, title: space.title, topic: space.topic, chat: space.chat, requests: space.requests }, !!me);
   // The state values only change when the room does, and the actions are stable, so this does not loop.
-  useEffect(() => { onChange(room); }, [room.members, room.status, room.error, room.role, room.muted, room.hand, room.speaking, room.roomTitle, room.audioBlocked]);
+  useEffect(() => { onChange(room); }, [room.members, room.status, room.error, room.role, room.muted, room.hand, room.speaking, room.roomTitle, room.audioBlocked,
+    room.info, room.extras, room.offline, room.invited, room.chat, room.reactions, room.endedAt]);
   return null;
 };
 

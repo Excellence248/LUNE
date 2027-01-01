@@ -686,6 +686,18 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .lune-pop { animation: none; }
 }
+/* A reaction in a space: pops up from the person's picture and drifts away. */
+.space-reaction { animation: space-reaction 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes space-reaction {
+  0% { opacity: 0; transform: translate(-50%, 1rem) scale(0.4); }
+  18% { opacity: 1; transform: translate(-50%, -0.9rem) scale(1.15); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -3.4rem) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .space-reaction { animation: space-reaction-still 2.5s linear forwards; }
+}
+@keyframes space-reaction-still { 0%, 80% { opacity: 1; transform: translate(-50%, -0.9rem); } 100% { opacity: 0; transform: translate(-50%, -0.9rem); } }
 @keyframes lune-page-in {
   from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
   to { opacity: 1; transform: none; filter: none; }
