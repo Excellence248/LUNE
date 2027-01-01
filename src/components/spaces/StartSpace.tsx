@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
+import { useFeatures } from '@/lib/features';
+import { recordingType } from '@/lib/spaces/recorder';
 import { SPACE_TOPICS } from '@/lib/spaces/format';
 import { cn } from '@/lib/utils';
 import { showSuccess } from '@/utils/toast';
@@ -22,6 +24,8 @@ const StartSpace = ({ canPlan, onClose, onPlanned }: { canPlan: boolean; onClose
   const [at, setAt] = useState(() => localInputValue(new Date(Date.now() + 3600_000)));
   const [chat, setChat] = useState(true);
   const [requests, setRequests] = useState(true);
+  const [record, setRecord] = useState(false);
+  const { news } = useFeatures();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -32,7 +36,7 @@ const StartSpace = ({ canPlan, onClose, onPlanned }: { canPlan: boolean; onClose
     setError('');
     if (when === 'now') {
       if (!navigator.mediaDevices?.getUserMedia) { setError('This browser can’t use your microphone here.'); return; }
-      navigate(`/spaces/${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`, { state: { host: true, title: name, topic, chat, requests } });
+      navigate(`/spaces/${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`, { state: { host: true, title: name, topic, chat, requests, record } });
       return;
     }
     const start = new Date(at);
@@ -85,6 +89,10 @@ const StartSpace = ({ canPlan, onClose, onPlanned }: { canPlan: boolean; onClose
                 <span><span className="block text-sm font-medium">Live chat</span><span className="block text-xs text-white/50">Listeners can write while you talk.</span></span>
                 <Switch checked={chat} onCheckedChange={setChat} aria-label="Live chat" />
               </label>
+              {news && recordingType() && <label className="flex items-center justify-between gap-4">
+                <span><span className="block text-sm font-medium">Record it</span><span className="block text-xs text-white/50">Anyone can replay it for 30 days. Everyone sees that it’s on, and speakers are asked first.</span></span>
+                <Switch checked={record} onCheckedChange={setRecord} aria-label="Record it" />
+              </label>}
             </div>
           )}
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}

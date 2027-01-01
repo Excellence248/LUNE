@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronDown, Hand, Loader2, LogOut, MessageCircle, Mic, MicOff, PhoneOff, Settings2, Share2, SmilePlus, Users, Volume2, WifiOff } from 'lucide-react';
+import { ChevronDown, CircleDot, Hand, Loader2, LogOut, MessageCircle, Mic, MicOff, PhoneOff, Settings2, Share2, SmilePlus, Users, Volume2, WifiOff } from 'lucide-react';
 import ConfirmDialog, { type Confirm } from '@/components/lune/ConfirmDialog';
 import Layout from '@/components/lune/Layout';
 import ReportDialog from '@/components/lune/ReportDialog';
@@ -18,6 +18,8 @@ import type { ReportTarget } from '@/context/SocialContext';
 import { useSpace, type SpaceRoom } from '@/context/SpaceContext';
 import { useWallet } from '@/context/WalletContext';
 import { api } from '@/lib/api';
+import { useFeatures } from '@/lib/features';
+import { recordingType } from '@/lib/spaces/recorder';
 import { SPACE_REACTIONS, elapsed, startsLabel, type SpacePreview } from '@/lib/spaces/format';
 import type { Reaction, SpaceMember } from '@/lib/spaces/useSpaceRoom';
 import { cn } from '@/lib/utils';
@@ -110,6 +112,7 @@ const Lobby = ({ id, onJoin }: { id: string; onJoin: (host: boolean, space?: { t
 };
 
 const Over = ({ room, onDone }: { room: SpaceRoom; onDone: () => void }) => {
+  const navigate = useNavigate();
   const { info } = room;
   const host = room.role === 'host';
   const failed = room.status === 'error';
@@ -124,7 +127,10 @@ const Over = ({ room, onDone }: { room: SpaceRoom; onDone: () => void }) => {
           <div className="rounded-2xl bg-white/[0.05] p-4"><dd className="font-display text-2xl font-bold tabular-nums">{info.peak}</dd><dt className="mt-0.5 text-xs text-white/50">Most people at once</dt></div>
         </dl>
       )}
-      <Button onClick={onDone} className="glass-accent mt-7 h-11 rounded-full px-6">Back to Spaces</Button>
+      {room.replay.state === 'saving' && <p role="status" className="mt-6 flex items-center gap-2 text-sm text-white/70"><Loader2 className="h-4 w-4 animate-spin" />Saving your recording. Keep Lune open…</p>}
+      {room.replay.state === 'failed' && <p className="mt-6 text-sm text-white/60">The end of your recording couldn’t be sent. What arrived shows up on the Spaces page within a few minutes.</p>}
+      {room.replay.state === 'saved' && <Button asChild className="glass-accent mt-7 h-11 rounded-full px-6"><Link to={`/spaces/replay/${room.replay.id}`} onClick={onDone}>Listen to the recording</Link></Button>}
+      <Button onClick={() => { onDone(); navigate('/spaces', { replace: true }); }} variant={room.replay.state === 'saved' ? 'outline' : 'default'} className={cn('h-11 rounded-full px-6', room.replay.state === 'saved' ? 'mt-2' : 'glass-accent mt-7')}>Back to Spaces</Button>
     </Panel>
   );
 };
@@ -140,7 +146,10 @@ const Room = ({ id, room, me }: { id: string; room: SpaceRoom; me: string }) => 
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [emojis, setEmojis] = useState(false);
 
+  const { news } = useFeatures();
   const { info, members } = room;
+  const recording = !!info?.recording || room.replay.state === 'on';
+  const onStage = room.role === 'speaker';
   const isHost = room.role === 'host';
   const canModerate = isHost || !!members.find(m => m.id === me)?.cohost;
   const speakers = members.filter(m => m.role !== 'listener').sort((a, b) => Number(b.role === 'host') - Number(a.role === 'host') || Number(!!b.cohost) - Number(!!a.cohost));
@@ -183,6 +192,7 @@ const Room = ({ id, room, me }: { id: string; room: SpaceRoom; me: string }) => 
             <button type="button" onClick={minimize} aria-label="Minimize and keep listening" title="Minimize and keep listening" className="glass flex h-11 w-11 items-center justify-center rounded-full"><ChevronDown size={20} /></button>
             <span className="flex flex-1 items-center gap-2 pl-1">
               {connecting ? <span role="status" className="flex items-center gap-2 text-sm text-white/60"><Loader2 className="h-4 w-4 animate-spin" />Connecting…</span> : <LiveBadge since={info?.startedAt} />}
+              {recording && <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-red-500 px-2.5 text-xs font-semibold text-snow"><CircleDot size={12} aria-hidden />Rec<span className="sr-only">ording this space</span></span>}
               {info?.topic && <span className="hidden h-7 items-center rounded-full bg-white/[0.07] px-2.5 text-xs font-medium text-white/65 min-[420px]:inline-flex">{info.topic}</span>}
             </span>
             {isHost && info && <button type="button" onClick={() => setSheet('settings')} aria-label="Space settings" className="glass flex h-11 w-11 items-center justify-center rounded-full"><Settings2 size={18} /></button>}
@@ -195,6 +205,17 @@ const Room = ({ id, room, me }: { id: string; room: SpaceRoom; me: string }) => 
             {!room.offline && !isHost && members.some(m => m.role === 'host' && m.away) && <p role="status" className="rounded-2xl bg-white/[0.06] px-4 py-3 text-sm text-white/75">The host stepped away. The space stays open for a few minutes while they come back.</p>}
             {room.error && <p role="alert" className="rounded-2xl bg-red-500/15 px-4 py-3 text-sm text-red-200">{room.error}</p>}
             {room.audioBlocked && <button type="button" onClick={room.resumeAudio} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-400/15 text-sm font-semibold text-amber-100"><Volume2 size={18} />Tap to hear the space</button>}
+            {recording && onStage && room.agreed === null && (
+              <div role="alertdialog" aria-label="This space is being recorded" className="glass-strong flex flex-wrap items-center gap-3 rounded-3xl p-4">
+                <p className="min-w-[12rem] flex-1 text-sm"><span className="block font-semibold">This space is being recorded</span><span className="text-white/60">Anyone can replay it for 30 days. Your voice is left out unless you say yes.</span></p>
+                <Button variant="ghost" onClick={() => room.agreeToRecording(false)} className="h-10 rounded-full">Leave me out</Button>
+                <Button onClick={() => room.agreeToRecording(true)} className="glass-accent h-10 rounded-full px-5">Include me</Button>
+              </div>
+            )}
+            {recording && onStage && room.agreed !== null && (
+              <p className="flex items-center gap-2 rounded-2xl bg-white/[0.06] py-1.5 pl-4 pr-2 text-sm text-white/75"><span className="flex-1">{room.agreed ? 'Your voice is in the recording.' : 'Your voice isn’t in the recording.'}</span><button type="button" onClick={() => room.agreeToRecording(!room.agreed)} className="h-10 rounded-full px-3 font-semibold text-lune-200 hover:bg-white/10">{room.agreed ? 'Leave me out' : 'Include me'}</button></p>
+            )}
+            {recording && room.role === 'listener' && <p className="text-sm text-white/55">This space is being recorded. Listeners and the chat aren’t in it.</p>}
             {room.invited && (
               <div role="alertdialog" aria-label="You’re invited to speak" className="glass-strong flex flex-wrap items-center gap-3 rounded-3xl p-4">
                 <p className="min-w-[10rem] flex-1 text-sm"><span className="block font-semibold">You’re invited to speak</span><span className="text-white/60">You’ll start muted.</span></p>
@@ -263,6 +284,7 @@ const Room = ({ id, room, me }: { id: string; room: SpaceRoom; me: string }) => 
             <div className="mt-5 space-y-5">
               <label className="flex items-center justify-between gap-4"><span><span className="block text-sm font-medium">People can ask to speak</span><span className="block text-xs text-white/50">You can still invite anyone.</span></span><Switch checked={info.requests} onCheckedChange={requests => room.setOptions({ requests })} aria-label="People can ask to speak" /></label>
               <label className="flex items-center justify-between gap-4"><span><span className="block text-sm font-medium">Live chat</span><span className="block text-xs text-white/50">When off, only you and co-hosts can write.</span></span><Switch checked={info.chat} onCheckedChange={value => room.setOptions({ chat: value })} aria-label="Live chat" /></label>
+              {news && recordingType() && <label className="flex items-center justify-between gap-4"><span><span className="block text-sm font-medium">Record this space</span><span className="block text-xs text-white/50">Anyone can replay it for 30 days. Everyone sees that it’s on, and only speakers who say yes are heard in it.</span></span><Switch checked={room.replay.state === 'on' || room.replay.state === 'starting'} disabled={room.replay.state === 'starting' || room.replay.state === 'saving'} onCheckedChange={room.record} aria-label="Record this space" /></label>}
             </div>
           </SheetContent>
         </Sheet>
@@ -279,14 +301,14 @@ const LiveSpace = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, loading } = useWallet();
-  const state = location.state as { host?: boolean; title?: string; topic?: string | null; chat?: boolean; requests?: boolean } | null;
+  const state = location.state as { host?: boolean; title?: string; topic?: string | null; chat?: boolean; requests?: boolean; record?: boolean } | null;
   // The space runs at the app level, so it keeps playing (in a mini-player) when you leave this page.
   const space = useSpace();
   const here = space.active?.id === id;
 
-  const join = (host: boolean, details?: { title?: string; topic?: string | null; chat?: boolean; requests?: boolean }) => {
+  const join = (host: boolean, details?: { title?: string; topic?: string | null; chat?: boolean; requests?: boolean; record?: boolean }) => {
     if (space.active && !here) space.leave(space.active.host);
-    space.join({ id, host, title: details?.title, topic: details?.topic, chat: details?.chat, requests: details?.requests });
+    space.join({ id, host, title: details?.title, topic: details?.topic, chat: details?.chat, requests: details?.requests, record: details?.record });
   };
   // Starting a space joins it straight away; listeners tap first (browsers only allow sound after a tap).
   // The request is then forgotten, so coming back to this page later can't start an ended space again.
@@ -300,7 +322,7 @@ const LiveSpace = () => {
   if (!user || !here) return <Lobby id={id} onJoin={join} />;
   const room = space.room;
   if (!room) return <Panel><p role="status" className="flex items-center gap-2 text-white/60"><Loader2 className="h-4 w-4 animate-spin" />Connecting…</p></Panel>;
-  if (room.status === 'ended' || room.status === 'error') return <Over room={room} onDone={() => { space.dismiss(); navigate('/spaces', { replace: true }); }} />;
+  if (room.status === 'ended' || room.status === 'error') return <Over room={room} onDone={space.dismiss} />;
   return <Room id={id} room={room} me={user.id} />;
 };
 

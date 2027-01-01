@@ -65,3 +65,9 @@ export function sized<T extends string | undefined>(src: T, width: ImageWidth): 
   if (!src || !import.meta.env.PROD || !/^\/api\/(?:media|avatars)\/[0-9a-f-]+(?:\?|$)/.test(src)) return src;
   return `/_vercel/image?url=${encodeURIComponent(src)}&w=${width}&q=75`;
 }
+
+/** The same picture at several widths, so each screen downloads the smallest one that looks sharp on it. */
+export const srcSet = (src: string, widths: ImageWidth[]) => {
+  const all = widths.map(width => [sized(src, width), width] as const);
+  return all[0][0] === src ? undefined : all.map(([url, width]) => `${url} ${width}w`).join(', ');
+};

@@ -31,9 +31,15 @@ Set these server-only environment variables in the Vercel project, then remove t
 | `NEON_AUTH_BASE_URL` | Email sign-in (from the Neon Console, Auth) |
 | `SESSION_SECRET` | Optional. Signs wallet sessions; defaults to a key derived from `DATABASE_URL`, so changing the database password signs wallet users out |
 | `TREASURY_ADDRESS` | Selling Lune Blue/Gold. Without it `/api/payments` answers "not configured" |
+| `AUTO_MIGRATE` | Optional. Set to `1` to run new files in `neon/migrations/` by themselves before each production build (see below) |
+| `GOOGLE_TRANSLATE_API_KEY` | Optional. Shows the Translate buttons (Google Cloud Translation, Basic). `TRANSLATE_MONTHLY_CHARS` caps use per month, 450,000 characters by default |
 | `SOLANA_RPC_URL`, `USDC_MINT` | Optional payment overrides (default: public mainnet RPC, mainnet USDC) |
 
 In the Neon Console, under Auth, add the site's domains as trusted domains. Confirmation and password-reset emails redirect back to `/auth/callback` and `/reset-password` on this site, and Neon Auth may refuse addresses it doesn't trust.
+
+## Updating the database
+
+New files in `neon/migrations/` can be pasted into the Neon SQL editor in name order. Or set `AUTO_MIGRATE=1`: `scripts/migrate.mjs` then runs whatever is missing before each production build, each file completely or not at all, and notes it in `lune_private.schema_migrations`. If a file fails the build stops and the live site stays as it was. `node scripts/migrate.mjs --check` (with `DATABASE_URL`) lists what would run without changing anything. Until a file is in, the features that need it stay hidden.
 
 ## How it fits together
 
@@ -53,6 +59,11 @@ In the Neon Console, under Auth, add the site's domains as trusted domains. Conf
 - **Rate limits** (`server/utils/limits.ts`, counted in `rate_limits`): per member, 10 posts and 30 replies per 10 minutes, 120 likes or reposts, 60 follows, 20 reports and 20 image uploads per hour. Per IP: 5 sign-ups and 5 auth emails per hour, 20 sign-in attempts per 10 minutes. Over the limit, the API answers 429.
 - **Images:** each member may store up to 100 MB. Uploaded images that never end up in a post or avatar are deleted after a day.
 - **Crashes:** an error boundary (`src/components/ErrorBoundary.tsx`) shows a "Something went wrong — Reload" screen instead of a blank page, for both the app and the admin panel.
+
+- **Two-step sign-in:** codes from an authenticator app, for email and wallet accounts alike (`server/utils/twoStep.ts`). Until the code is given, `getViewer` treats the session as signed out, so every route is covered. Keys are stored encrypted with a key made from `SESSION_SECRET` (or `DATABASE_URL`): changing that makes them unreadable. To let in someone who lost both phone and backup codes, once you are sure who they are: `delete from public.account_security where profile_id = '<their id>';`
+- **Wallet sessions** are kept in `wallet_sessions`, so they can be listed and ended from Settings.
+- **Error reports:** crashes in the browser and the server are grouped in `app_errors` and shown in the panel's **Errors** tab. Names, addresses and links are taken out first (`server/utils/scrub.ts`), and nothing says who it happened to.
+- **Recorded spaces** are mixed in the host's browser and hold only the host and speakers who said yes. They are deleted after 30 days. Without a Blob store they stop at 30 minutes, with one at 2 hours.
 
 ## Profile stats
 

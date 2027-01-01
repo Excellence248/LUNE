@@ -38,6 +38,9 @@ export type AgeStatus = 'required' | 'ok' | 'underage';
 interface SessionContextType {
   session: Account | null;
   ageStatus: AgeStatus | null;
+  /** Signed in, but two-step sign-in still wants a code from this device. Until then the server treats them as a guest. */
+  secondStep: boolean;
+  giveSecondStep: (code: string, remember: boolean) => Promise<void>;
   confirmAge: (birthDate: string) => Promise<void>;
   user: AccountUser | null;
   isAuthenticated: boolean;
@@ -61,6 +64,7 @@ export const SessionContextProvider = ({ children }: { children: ReactNode }) =>
   const [session, setSession] = useState<Account | null>(null);
   const [user, setUser] = useState<AccountUser | null>(null);
   const [ageStatus, setAgeStatus] = useState<AgeStatus | null>(null);
+  const [secondStep, setSecondStep] = useState(false);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const request = useRef(0);
@@ -69,9 +73,10 @@ export const SessionContextProvider = ({ children }: { children: ReactNode }) =>
   const refreshProfile = useCallback(async () => {
     const id = ++request.current;
     try {
-      const data = await api<{ account: Account | null; profile: AccountProfile | null; ageStatus: AgeStatus | null }>('/api/me');
+      const data = await api<{ account: Account | null; profile: AccountProfile | null; ageStatus: AgeStatus | null; secondStep?: boolean }>('/api/me');
       if (id !== request.current) return;
       setSession(data.account);
+      setSecondStep(!data.account && !!data.secondStep);
       setAgeStatus(data.account ? data.ageStatus : null);
       setUser(data.account && data.profile ? mapProfile(data.profile, data.account.email ?? '') : null);
       setAuthError(null);
@@ -118,6 +123,7 @@ export const SessionContextProvider = ({ children }: { children: ReactNode }) =>
     }
     request.current += 1;
     setSession(null);
+    setSecondStep(false);
     setUser(null);
     setAgeStatus(null);
     setAuthError(null);
@@ -127,6 +133,11 @@ export const SessionContextProvider = ({ children }: { children: ReactNode }) =>
   const confirmAge = async (birthDate: string) => {
     const result = await api<{ ageStatus: AgeStatus }>('/api/me/age', { method: 'POST', body: { birth_date: birthDate } });
     setAgeStatus(result.ageStatus);
+  };
+
+  const giveSecondStep = async (code: string, remember: boolean) => {
+    await api('/api/session/second-step', { method: 'POST', body: { code, remember } });
+    await refreshProfile();
   };
 
   const updateProfile = async (data: Partial<Pick<AccountUser, 'username' | 'displayName' | 'bio' | 'avatar' | 'cover'>>) => {
@@ -144,7 +155,7 @@ export const SessionContextProvider = ({ children }: { children: ReactNode }) =>
   };
 
   return (
-    <SessionContext.Provider value={{ session, ageStatus, confirmAge, user, isAuthenticated: !!session, loading, authError, refreshProfile, signIn, signUp, signOut, updateProfile }}>
+    <SessionContext.Provider value={{ session, secondStep, giveSecondStep, ageStatus, confirmAge, user, isAuthenticated: !!session, loading, authError, refreshProfile, signIn, signUp, signOut, updateProfile }}>
       {children}
     </SessionContext.Provider>
   );

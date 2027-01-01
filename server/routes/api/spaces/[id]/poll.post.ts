@@ -5,6 +5,7 @@ import { rateLimit } from '../../../../utils/limits';
 import { sql } from '../../../../utils/db';
 import { notifyBell, notifySpaceReminders } from '../../../../utils/bells';
 import { enforceCivility } from '../../../../utils/moderation';
+import { newsReady } from '../../../../utils/ready';
 import { spaceParam, spaceTitle, spaceTopic, spacesReady } from '../../../../utils/spaces';
 
 interface Body { meta?: Record<string, unknown>; lobby?: Record<string, unknown>; after?: unknown }
@@ -89,6 +90,7 @@ export default defineHandler(async (event) => {
   const meta = {
     id: profile.id, name: profile.username, display: profile.display_name, avatar: profile.avatar_url,
     hand: body.meta?.hand === true, muted: body.meta?.muted === true,
+    recOk: body.meta?.recOk === true, // they agreed to be in the recording
     grace, role: isHost ? 'host' : 'listener', promoted: false, cohost: false, media: null, handAt: null,
   };
   // `promoted` and `cohost` are only ever set by send.post.ts, so a member claiming to be a speaker is one only
@@ -117,7 +119,9 @@ export default defineHandler(async (event) => {
       select id, from_id, to_id, case when payload->>'type' in ('chat', 'reaction') then payload->>'type' else event end as event, payload from public.space_signals
       where space_id = ${space} and id > ${after} and id <= ${last} and from_id <> ${profile.id} and (to_id is null or to_id = ${profile.id})
       order by id limit 200`,
-    sql`select lobby - 'banned' as lobby from public.spaces_live where space_id = ${space}`,
+    // `recording` comes from the recording itself, so a host can't record without everyone seeing it.
+    sql.query(`select lobby - 'banned' ${(await newsReady()) ? `|| jsonb_build_object('recording', exists (
+      select 1 from public.space_recordings r where r.space_id = $1 and r.ended_at is null and r.last_part_at > now() - interval '2 minutes'))` : ''} as lobby from public.spaces_live where space_id = $1`, [space]),
   ]);
   return { me: profile.id, members: members.map(row => row.meta), signals, last: Math.max(after, Number(last)), room: room?.lobby ?? null };
 });

@@ -1,7 +1,7 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Archive, ArrowLeft, BellOff, Check, CheckCheck, ChevronDown, Copy, CornerUpLeft, EllipsisVertical, Flag, Forward, ImagePlus, Info, Loader2, MessageCircle, Mic, MoreHorizontal, Palette, Pencil, Phone, Pin, Search, SendHorizontal, Smile, Star, Trash2, Users, Video, X } from 'lucide-react';
+import { Archive, ArrowLeft, BellOff, Check, CheckCheck, ChevronDown, Copy, CornerUpLeft, EllipsisVertical, Flag, Forward, ImagePlus, Info, Languages, Loader2, MessageCircle, Mic, MoreHorizontal, Palette, Pencil, Phone, Pin, Search, SendHorizontal, Smile, Star, Trash2, Users, Video, X } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ShareToChat from '@/components/lune/ShareToChat';
 import { GroupAvatar, GroupInfoDialog, NewGroupDialog, type GroupMember, type GroupSummary } from '@/components/lune/GroupDialogs';
@@ -33,6 +33,8 @@ import { DEFAULT_CHAT_PRESET, DOODLES_URL, backgroundCss, useAppearance, useIsPo
 import { useThemeChoice } from '@/lib/theme';
 import { pollAllowed } from '@/lib/activity';
 import { displayNameOf } from '@/lib/names';
+import { useFeatures } from '@/lib/features';
+import { allowChatTranslate, chatTranslateAllowed, hasWords, languageName, translateText, type Translation } from '@/lib/translate';
 import { cn } from '@/lib/utils';
 import { gesture, useSwipeTabs } from '@/lib/gestures';
 
@@ -423,6 +425,9 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
   const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
   const [armed, setArmed] = useState(false);
+  const features = useFeatures();
+  const [translation, setTranslation] = useState<Translation | null>(null);
+  const [askTranslate, setAskTranslate] = useState(false);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drag = useRef({ id: -1, x: 0, y: 0, active: false, dx: 0, armed: false });
   const stopHold = () => { if (hold.current) { clearTimeout(hold.current); hold.current = null; } };
@@ -521,6 +526,13 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
     else showError('The message could not be copied.');
   };
 
+  // Only when asked, one message at a time: chats are private.
+  const canTranslate = features.translate && !mine && !deleted && !voice && hasWords(message.content);
+  const translate = async () => {
+    try { setTranslation(await translateText(group ? 'group' : 'message', message.id, message.edited_at ?? '')); } catch (cause) { showError(cause instanceof Error ? cause.message : 'The translation didn’t come through.'); }
+  };
+  const translated = translation && <span className="mt-1.5 block border-t border-white/15 pt-1.5"><span className="block text-[11.5px] text-white/55">{translation.source ? `From ${languageName(translation.source)} · ` : ''}Google</span>{translation.text}</span>;
+
   const actions = hasMenu && (
     <div className={cn('flex shrink-0 items-center gap-0.5 self-center [@media(pointer:coarse)]:hidden opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100', mine ? 'order-first' : 'order-last')}>
       {canReply && <button type="button" onClick={() => onReply(message)} aria-label="Reply" title="Reply" className="tg-pill flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:text-white"><CornerUpLeft size={15} /></button>}
@@ -586,7 +598,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
                 </button>
                 {message.content && (
                   <p className="selectable whitespace-pre-wrap break-words px-2 pb-1 pt-1.5 text-[15.5px] leading-[1.35]">
-                    {renderText(message.content)}
+                    {renderText(message.content)}{translated}
                     <span aria-hidden className="inline-block h-0" style={{ width: metaRoom }} />
                     <span className="absolute bottom-[7px] right-3">{meta}</span>
                   </p>
@@ -594,7 +606,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
               </>
             ) : (
               <>
-                {renderText(message.content)}
+                {renderText(message.content)}{translated}
                 {/* Reserves room at the end of the last line; the time sits in it, bottom right. */}
                 <span aria-hidden className="inline-block h-0" style={{ width: metaRoom }} />
                 <span className="absolute bottom-[5px] right-2.5">{meta}</span>
@@ -605,6 +617,8 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
         )}
         {!mine && actions}
       </div>
+      {/* Touches in the dialog must not count as holding the message behind it. */}
+      {askTranslate && <span className="contents" onPointerDown={event => event.stopPropagation()}><ConfirmDialog onClose={() => setAskTranslate(false)} confirm={{ title: 'Translate with Google?', description: 'To translate a message, Lune sends its text to Google. Nothing else about the chat is sent, and Lune doesn’t keep the translation. You’ll only be asked once.', action: 'Translate', run: async () => { allowChatTranslate(); await translate(); } }} /></span>}
       {menu && (
         <>
           <div className="fixed inset-0 z-40" onPointerDown={() => setMenu(false)} />
@@ -622,6 +636,7 @@ const MessageRow = memo(({ message, mine, startsRun, endsRun, canReply: replyAll
               {copyable && <button role="menuitem" type="button" onClick={() => { setMenu(false); void copy(); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Copy size={14} />Copy</button>}
               {canStar && <button role="menuitem" type="button" onClick={() => { setMenu(false); onStar(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Star size={14} className={starred ? 'fill-amber-300 text-amber-300' : undefined} />{starred ? 'Unstar' : 'Star'}</button>}
               {canForward && <button role="menuitem" type="button" onClick={() => { setMenu(false); onForward(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Forward size={14} />Forward</button>}
+              {canTranslate && <button role="menuitem" type="button" onClick={() => { setMenu(false); if (translation) setTranslation(null); else if (chatTranslateAllowed()) void translate(); else setAskTranslate(true); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Languages size={14} />{translation ? 'Original' : 'Translate'}</button>}
               {mayEdit && <button role="menuitem" type="button" onClick={() => { setMenu(false); onEdit(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 active:bg-white/10"><Pencil size={14} />Edit</button>}
               {canReport && <button role="menuitem" type="button" onClick={() => { setMenu(false); onReport?.(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-red-300 active:bg-white/10"><Flag size={14} />Report</button>}
               {mayDelete && <button role="menuitem" type="button" onClick={() => { setMenu(false); onDelete(message); }} className="flex flex-1 items-center justify-center gap-2 px-4 py-2.5 text-red-300 active:bg-white/10"><Trash2 size={14} />Delete</button>}

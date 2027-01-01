@@ -1,5 +1,6 @@
 import { defineHandler } from 'nitro';
 import { HTTPError } from 'nitro/h3';
+import { getViewer, waitingFor } from '../../../utils/auth';
 import { clientIp, rateLimit, type LIMITS } from '../../../utils/limits';
 import { authPath } from '../../../utils/requestGuard';
 
@@ -19,6 +20,10 @@ const LIMITED: Record<string, keyof typeof LIMITS> = {
   '/email-otp/reset-password': 'signIn',
 };
 
+// What a person can do before they have given their second step: sign in, sign out, and get back into their account.
+// Everything else (changing the password, ending other sessions…) waits for it.
+const BEFORE_SECOND_STEP = /^\/(?:get-session|sign-in\/.+|sign-up\/.+|sign-out|send-verification-email|verify-email|request-password-reset|reset-password(?:\/.+)?|email-otp\/(?:send-verification-otp|check-verification-otp|verify-email|reset-password|request-password-reset)|forget-password(?:\/.+)?|callback\/.+|error|ok)$/;
+
 // Same-origin proxy to Neon Auth, so its session cookie is first-party and httpOnly on this site.
 export default defineHandler(async (event) => {
   const base = process.env.NEON_AUTH_BASE_URL;
@@ -28,6 +33,7 @@ export default defineHandler(async (event) => {
   const path = authPath(event.url.pathname);
   if (!path) throw new HTTPError('Not found', { status: 404 });
   if (method === 'POST' && LIMITED[path]) await rateLimit(LIMITED[path], clientIp(event));
+  if (!BEFORE_SECOND_STEP.test(path) && !(await getViewer(event)) && waitingFor(event)) throw new HTTPError('Enter your sign-in code to continue', { status: 401 });
   const forward = new Headers();
   for (const name of FORWARD_HEADERS) {
     const value = headers.get(name);

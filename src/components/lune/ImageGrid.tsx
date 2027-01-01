@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { sized } from '@/lib/images';
+import { sized, srcSet } from '@/lib/images';
 import { gesture } from '@/lib/gestures';
 
 /** Full-screen viewer for a post's pictures: arrows, swipe-free keyboard support, Esc to close. */
@@ -71,7 +71,7 @@ const ImageGrid = ({ images }: { images: string[] }) => {
             onClick={() => setOpen(index)}
             className={cn('relative block overflow-hidden bg-white/[0.03]', images.length === 1 ? 'max-h-[520px]' : 'aspect-square', images.length === 3 && index === 0 && 'row-span-2 !aspect-auto')}
           >
-            <img src={sized(src, images.length === 1 ? 1280 : 640)} alt="" loading="lazy" decoding="async" className={cn('w-full object-cover', images.length === 1 ? 'h-auto max-h-[520px]' : 'h-full')} />
+            <img src={sized(src, images.length === 1 ? 1280 : 640)} srcSet={srcSet(src, images.length === 1 ? [640, 960, 1280] : [256, 640])} sizes={images.length === 1 ? '(min-width: 768px) 600px, 82vw' : '(min-width: 768px) 300px, 42vw'} alt="" loading="lazy" decoding="async" className={cn('w-full object-cover', images.length === 1 ? 'h-auto max-h-[520px]' : 'h-full')} />
             {extra > 0 && index === shown.length - 1 && (
               <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-2xl font-semibold text-snow">+{extra}</span>
             )}

@@ -6,6 +6,7 @@ import Layout from '@/components/lune/Layout';
 import { EmptyState, PageHeader } from '@/components/lune/Brand';
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
 import LiveBadge from '@/components/spaces/LiveBadge';
+import Replays from '@/components/spaces/Replays';
 import ShareSpace from '@/components/spaces/ShareSpace';
 import SpaceAvatar from '@/components/spaces/SpaceAvatar';
 import StartSpace from '@/components/spaces/StartSpace';
@@ -123,6 +124,7 @@ const Spaces = () => {
             </ul>
           </section>
         )}
+        <Replays />
       </div>
       {starting && <StartSpace canPlan={planned.available} onClose={() => setStarting(false)} onPlanned={() => void loadPlanned()} />}
       {sharing && <ShareSpace id={sharing.id} title={sharing.title} live={false} onClose={() => setSharing(null)} />}

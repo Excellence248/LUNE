@@ -9,10 +9,12 @@ import { PostListSkeleton } from '@/components/lune/Skeletons';
 import { BadgeSeal } from '@/components/lune/VerifiedBadge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
+import { useBadge } from '@/context/BadgesContext';
 import { useSocial } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
 import { api, uploadImage } from '@/lib/api';
-import { BODY_MAX, MIN_WORDS, SUBTITLE_MAX, TITLE_MAX, articleLink, countWords, readingMinutes, type Article, type ArticlePage } from '@/lib/article';
+import { BODY_MAX, MIN_WORDS, PRICE_MAX, PRICE_MIN, SUBTITLE_MAX, TITLE_MAX, articleLink, countWords, readingMinutes, type Article, type ArticlePage } from '@/lib/article';
+import { useFeatures } from '@/lib/features';
 import { PICTURE_TYPES, prepareImage } from '@/lib/images';
 import { cn } from '@/lib/utils';
 import { showError, showSuccess } from '@/utils/toast';
@@ -50,7 +52,22 @@ const Growing = ({ value, className, boxRef, ...props }: React.TextareaHTMLAttri
   return <textarea ref={ref} value={value} rows={1} className={cn('block w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-white/35', className)} {...props} />;
 };
 
-const Editor = ({ start, articleId, published }: { start: Draft; articleId: string | null; published: boolean }) => {
+/** "" is free. */
+const amount = (price: string) => (price.trim() ? Number(price) : null);
+const priceOk = (price: string) => { const value = amount(price); return value === null || (/^\d+(\.\d{1,2})?$/.test(price.trim()) && value >= PRICE_MIN && value <= PRICE_MAX); };
+
+/** What readers pay for the whole article. Gold ticks only; the server checks it again. */
+const PriceField = ({ price, onChange, disabled }: { price: string; onChange: (price: string) => void; disabled: boolean }) => (
+  <div className="rounded-2xl bg-white/[0.06] px-4 py-3">
+    <label className="flex items-center justify-between gap-4">
+      <span className="text-sm"><span className="block font-semibold">Price in USDC</span><span className="text-white/60">Leave it empty for free. With a price, everyone sees the opening and pays once for the rest.</span></span>
+      <input value={price} onChange={event => onChange(event.target.value.replace(',', '.'))} disabled={disabled} inputMode="decimal" maxLength={6} placeholder="Free" aria-invalid={!priceOk(price)} className="lune-input h-11 w-24 shrink-0 rounded-xl px-3 text-center text-base" />
+    </label>
+    {!priceOk(price) && <p role="alert" className="mt-2 text-sm text-red-300">Choose a price from ${PRICE_MIN} to ${PRICE_MAX}.</p>}
+  </div>
+);
+
+const Editor = ({ start, articleId, published, price: startPrice }: { start: Draft; articleId: string | null; published: boolean; price: number | null }) => {
   const navigate = useNavigate();
   const { user } = useWallet();
   const { publish: post, refreshFeed } = useSocial();
@@ -68,6 +85,10 @@ const Editor = ({ start, articleId, published }: { start: Draft; articleId: stri
   const [asking, setAsking] = useState(false);
   const [toFeed, setToFeed] = useState(true);
   const [publishing, setPublishing] = useState(false);
+  const [price, setPrice] = useState(startPrice === null ? '' : String(startPrice));
+  const [publishError, setPublishError] = useState('');
+  const gold = useBadge(user?.username) === 'gold';
+  const canSell = useFeatures().news && (gold || startPrice !== null);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const pickingFor = useRef<'cover' | 'picture'>('picture');
@@ -80,7 +101,7 @@ const Editor = ({ start, articleId, published }: { start: Draft; articleId: stri
   useEffect(() => { if (restored.current && !same(restored.current, start)) showSuccess('Brought back what you hadn’t saved'); }, [start]);
 
   /** Sends what is on screen. One request at a time; anything typed meanwhile goes in the next one. */
-  const save = useCallback(async (extra?: { publish: boolean }) => {
+  const save = useCallback(async (extra?: { publish: boolean; price?: number | null }) => {
     while (running.current) await running.current.catch(() => undefined);
     const sending = latest.current;
     if (!extra && same(sending, onServer.current)) { setSaving('saved'); return; }
@@ -230,7 +251,8 @@ const Editor = ({ start, articleId, published }: { start: Draft; articleId: stri
     ['Divider', Minus, () => alone('---')],
   ];
 
-  const dirty = saving !== 'saved';
+  const repriced = canSell && published && amount(price) !== startPrice;
+  const dirty = saving !== 'saved' || repriced;
   const askPublish = () => {
     if (!draft.title.trim()) return showError('Give your article a title first.');
     if (words < MIN_WORDS) return showError(`Write at least ${MIN_WORDS} words before publishing.`);
@@ -238,8 +260,9 @@ const Editor = ({ start, articleId, published }: { start: Draft; articleId: stri
   };
   const goLive = async () => {
     setPublishing(true);
+    setPublishError('');
     try {
-      await save({ publish: true });
+      await save({ publish: true, ...(canSell && amount(price) !== startPrice ? { price: amount(price) } : {}) });
       done.current = true;
       const address = id.current!;
       if (!published && toFeed) {
@@ -250,9 +273,12 @@ const Editor = ({ start, articleId, published }: { start: Draft; articleId: stri
       }
       showSuccess(published ? 'Your changes are live' : 'Your article is live');
       navigate(`/articles/${address}`, { replace: true });
+      setAsking(false);
     } catch (cause) {
-      showError(cause instanceof Error ? cause.message : 'It could not be published. Try again.');
-    } finally { setPublishing(false); setAsking(false); }
+      const said = cause instanceof Error ? cause.message : 'It could not be published. Try again.';
+      setPublishError(said);
+      if (published) showError(said);
+    } finally { setPublishing(false); }
   };
 
   const status = saving === 'failed' ? saveError : published ? (dirty ? 'Changes not live yet' : 'Live') : saving === 'saved' ? (id.current ? 'Draft saved' : 'New draft') : 'Saving…';
@@ -263,7 +289,7 @@ const Editor = ({ start, articleId, published }: { start: Draft; articleId: stri
         <Link to="/articles" aria-label="Back to articles" className="glass flex h-11 w-11 shrink-0 items-center justify-center rounded-full"><ArrowLeft size={18} /></Link>
         <p role="status" className={cn('min-w-0 flex-1 truncate px-2 text-sm', saving === 'failed' ? 'text-red-300' : 'text-white/60')}>{status}</p>
         {saving === 'failed' && !published && <button type="button" onClick={() => void save().catch(() => undefined)} className="h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-lune-200 hover:bg-white/10">Retry</button>}
-        <button type="button" disabled={publishing || !!uploading || (published && !dirty)} onClick={published ? () => void goLive() : askPublish} className="lune-btn h-11 shrink-0 text-sm">{publishing && <Loader2 size={16} className="animate-spin" />}{published ? 'Update' : 'Publish'}</button>
+        <button type="button" disabled={publishing || !!uploading || (published && (!dirty || !priceOk(price)))} onClick={published ? () => void goLive() : askPublish} className="lune-btn h-11 shrink-0 text-sm">{publishing && <Loader2 size={16} className="animate-spin" />}{published ? 'Update' : 'Publish'}</button>
       </div>
 
       <div className="edge-top sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 -mx-4 space-y-2 px-4 py-2 md:mx-0 md:px-0 lg:top-[72px]">
@@ -305,20 +331,23 @@ const Editor = ({ start, articleId, published }: { start: Draft; articleId: stri
         </div>
       )}
       <p className="mt-6 border-t border-white/10 pt-4 text-sm tabular-nums text-white/50">{words.toLocaleString()} {words === 1 ? 'word' : 'words'} · {readingMinutes(words)} min read{draft.body.length > BODY_MAX * 0.9 && ` · ${(BODY_MAX - draft.body.length).toLocaleString()} characters left`}</p>
+      {canSell && published && <div className="mt-5"><PriceField price={price} onChange={setPrice} disabled={publishing} /></div>}
 
       <Dialog open={asking} onOpenChange={open => { if (!publishing) setAsking(open); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Publish this article?</DialogTitle>
-            <DialogDescription>Everyone will be able to read “{draft.title.trim()}”. You can edit it or take it down later.</DialogDescription>
+            <DialogDescription>{amount(price) ? 'Everyone will see the opening of' : 'Everyone will be able to read'} “{draft.title.trim()}”. You can edit it or take it down later.</DialogDescription>
           </DialogHeader>
           <label className="flex items-center justify-between gap-4 rounded-2xl bg-white/[0.06] px-4 py-3">
             <span className="text-sm"><span className="block font-semibold">Post it to your feed too</span><span className="text-white/60">People can reply and repost there.</span></span>
             <Switch checked={toFeed} onCheckedChange={setToFeed} disabled={publishing} />
           </label>
+          {canSell && <PriceField price={price} onChange={setPrice} disabled={publishing} />}
+          {publishError && <p role="alert" className="text-sm text-red-300">{publishError}</p>}
           <DialogFooter className="gap-2">
             <button type="button" disabled={publishing} onClick={() => setAsking(false)} className="h-11 rounded-full px-5 text-sm font-semibold text-white/75 hover:bg-white/10">Keep writing</button>
-            <button type="button" disabled={publishing} onClick={() => void goLive()} className="lune-btn h-11 text-sm">{publishing && <Loader2 size={16} className="animate-spin" />}Publish</button>
+            <button type="button" disabled={publishing || !priceOk(price)} onClick={() => void goLive()} className="lune-btn h-11 text-sm">{publishing && <Loader2 size={16} className="animate-spin" />}Publish</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -330,7 +359,7 @@ const Editor = ({ start, articleId, published }: { start: Draft; articleId: stri
 const ArticleEditor = () => {
   const { id } = useParams();
   const { user } = useWallet();
-  const [state, setState] = useState<{ start: Draft; published: boolean } | 'no-tick' | 'not-yours' | null>(null);
+  const [state, setState] = useState<{ start: Draft; published: boolean; price: number | null } | 'no-tick' | 'not-yours' | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -344,7 +373,7 @@ const ArticleEditor = () => {
         if (!page.available) setError('Articles aren’t available yet. Please try again soon.');
         else if (!page.can_write) setState('no-tick');
         else if (article && (article.user_id !== user?.id || article.removed_at)) setState('not-yours');
-        else setState({ start: article ? { title: article.title, subtitle: article.subtitle, cover_url: article.cover_url, body: article.body } : BLANK, published: !!article?.published_at });
+        else setState({ start: article ? { title: article.title, subtitle: article.subtitle, cover_url: article.cover_url, body: article.body } : BLANK, published: !!article?.published_at, price: article?.price ?? null });
       } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : 'The editor could not be opened.'); }
     })();
     return () => { active = false; };
@@ -364,7 +393,7 @@ const ArticleEditor = () => {
             </div>
           ) : <EmptyState icon={Newspaper} title="Can’t open this">{error || 'This article isn’t yours to edit, or an admin took it down.'} <Link to="/articles" className="text-lune-300 hover:underline">Back to articles</Link></EmptyState>}
         </div>
-      ) : state ? <Editor key={id ?? 'new'} start={state.start} articleId={id ?? null} published={state.published} /> : <div className="mx-auto max-w-2xl"><PostListSkeleton count={1} label="Opening the editor" /></div>}
+      ) : state ? <Editor key={id ?? 'new'} start={state.start} articleId={id ?? null} published={state.published} price={state.price} /> : <div className="mx-auto max-w-2xl"><PostListSkeleton count={1} label="Opening the editor" /></div>}
     </Layout>
   );
 };

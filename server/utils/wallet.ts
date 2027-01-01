@@ -3,8 +3,8 @@ import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, 
 /*
  * Solana wallet sign-in. The server hands out a signed one-time nonce, the wallet signs a plain-text
  * message containing it (no transaction, no funds), and the server checks the ed25519 signature.
- * A successful sign-in gets an HMAC-signed session cookie; nothing is stored server-side except
- * used nonces (wallet_nonces), which stop a signed message from being replayed.
+ * A successful sign-in gets an HMAC-signed session cookie naming a row in wallet_sessions, so it can be ended
+ * from another device. Used nonces (wallet_nonces) stop a signed message from being replayed.
  */
 
 export const WALLET_COOKIE = 'lune_wallet';
@@ -120,12 +120,27 @@ export const checkSignature = (address: string, nonce: string, signatureBase64: 
   return { nonceId: payload.n } as const;
 };
 
-interface SessionPayload { p: string; w: string; e: number }
+interface SessionPayload { p: string; w: string; e: number; s?: string }
 
-export const createWalletSession = (profileId: string, wallet: string) =>
-  sign({ p: profileId, w: wallet, e: Date.now() + SESSION_DAYS * 86400000 } satisfies SessionPayload);
+/** `sessionId` is the sign-in's row in wallet_sessions; cookies from before that table existed have none. */
+export const createWalletSession = (profileId: string, wallet: string, sessionId?: string) =>
+  sign({ p: profileId, w: wallet, e: Date.now() + SESSION_DAYS * 86400000, ...(sessionId ? { s: sessionId } : {}) } satisfies SessionPayload);
 
 export const readWalletSession = (token: string | undefined) => {
   const payload = unsign<SessionPayload>(token);
-  return payload && payload.e > Date.now() ? { profileId: payload.p, wallet: payload.w } : null;
+  return payload && payload.w && payload.e > Date.now() ? { profileId: payload.p, wallet: payload.w, sessionId: payload.s ?? null, issuedAt: payload.e - SESSION_DAYS * 86400000 } : null;
+};
+
+/* The second step of signing in (see twoStep.ts): a cookie that says this device gave a correct code. */
+export const SECOND_STEP_COOKIE = 'lune_step2';
+export const SECOND_STEP_DAYS = 30;
+interface SecondStepPayload { k: 'step2'; p: string; i: string; t: number; e: number }
+
+export const createSecondStep = (profileId: string, twoStepId: string, remember: boolean) =>
+  sign({ k: 'step2', p: profileId, i: twoStepId, t: Date.now(), e: Date.now() + (remember ? SECOND_STEP_DAYS * 86400000 : 12 * 3600000) } satisfies SecondStepPayload);
+
+/** True if this device passed the second step for this account, for the current setup, after `notBefore`. */
+export const passedSecondStep = (token: string | undefined, profileId: string, twoStepId: string, notBefore = 0) => {
+  const payload = unsign<SecondStepPayload>(token);
+  return !!payload && payload.k === 'step2' && payload.p === profileId && payload.i === twoStepId && payload.e > Date.now() && payload.t >= notBefore;
 };

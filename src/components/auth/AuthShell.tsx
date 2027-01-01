@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import SpaceBackground from '@/components/auth/SpaceBackground';
 import LuneFollowLogo from '@/components/auth/LuneFollowLogo';
 
-const AuthShell = ({ title, description, children }: { title: string; description: string; children: ReactNode }) => {
+const AuthShell = ({ title, description, lookAround = true, children }: { title: string; description: string; lookAround?: boolean; children: ReactNode }) => {
   const { pathname } = useLocation();
   const accountPage = pathname === '/signin' || pathname === '/signup';
 
@@ -40,7 +40,7 @@ const AuthShell = ({ title, description, children }: { title: string; descriptio
           <ShieldCheck size={14} className="mt-0.5 shrink-0" />
           <span>Your profile and posts are public. Your email and notifications stay private.</span>
         </p>
-        <Link to="/" className="mt-4 text-xs text-white/35 transition-colors hover:text-white/70">Take a look around first →</Link>
+        {lookAround && <Link to="/" className="mt-4 text-xs text-white/35 transition-colors hover:text-white/70">Take a look around first →</Link>}
       </div>
     </main>
   );

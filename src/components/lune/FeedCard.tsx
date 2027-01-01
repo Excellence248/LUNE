@@ -2,7 +2,7 @@
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircle, Repeat2, Heart, Coins, SendHorizontal, MoreHorizontal, Trash2, Flag, Ban, Users, ListTree, Bookmark, Quote, Pencil, Pin, Image as ImageIcon, X, BarChart2, Send, Share2, Crown } from 'lucide-react';
+import { MessageCircle, Repeat2, Heart, Coins, SendHorizontal, MoreHorizontal, Trash2, Flag, Ban, Users, ListTree, Bookmark, Quote, Pencil, Pin, Image as ImageIcon, X, BarChart2, Send, Share2, Crown, Languages, ThumbsDown } from 'lucide-react';
 import ReactionButton, { type PostReaction } from './Reactions';
 import ShareToChat, { postLink, sharePost } from './ShareToChat';
 import { compactCount, watchView } from '@/lib/views';
@@ -13,7 +13,10 @@ import MentionSuggestions from './MentionSuggestions';
 import ImageGrid, { Lightbox } from './ImageGrid';
 import LinkPreview, { URL_PATTERN, firstLink, shortLink } from './LinkPreview';
 import LockedPost from './LockedPost';
-import { PICTURE_TYPES } from '@/lib/images';
+import { PICTURE_TYPES, sized } from '@/lib/images';
+import Translate from './Translate';
+import { useFeatures } from '@/lib/features';
+import { hasWords } from '@/lib/translate';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ConfirmDialog, { type Confirm } from './ConfirmDialog';
@@ -33,6 +36,8 @@ import { api } from '@/lib/api';
 interface FeedCardProps {
   post: Post & { repostedBy?: string };
   initialCommentsOpen?: boolean;
+  /** In the For you feed: take this post out and show fewer like it. */
+  onLess?: () => void;
 }
 
 // Links come first so a #fragment or @ inside an address stays part of the link.
@@ -123,12 +128,14 @@ const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProps>(({
 });
 ActionButton.displayName = 'ActionButton';
 
-const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardProps) => {
+const FeedCard = ({ post: sourcePost, initialCommentsOpen = false, onLess }: FeedCardProps) => {
   const navigate = useNavigate();
   const { user: currentUser } = useWallet();
   const muted = useMutedWords(currentUser?.id);
   const { reactToPost, toggleRepost, addComment, followUser, unfollowUser, isFollowing, followingLoading, followingError, deletePost, deleteReply, isBlocked, blockUser, isBookmarked, toggleBookmark } = useSocial();
   const [quoting, setQuoting] = useState(false);
+  const features = useFeatures();
+  const [translateAsked, setTranslateAsked] = useState(0);
   // Lists send only the newest reply; the full list loads the first time the replies are opened.
   const [fullReplies, setFullReplies] = useState<Reply[] | null>(null);
   // Editing your own post's text, and whether it is pinned to your profile (changed here).
@@ -401,6 +408,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => setSharing(true)}><Send className="mr-2 h-4 w-4" />Send in a chat</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void sharePost(isRepost && post.original_post_id ? post.original_post_id : post.id, post.content)}><Share2 className="mr-2 h-4 w-4" />{typeof navigator !== 'undefined' && 'share' in navigator ? 'Share…' : 'Copy link'}</DropdownMenuItem>
+                  {features.translate && currentUser && !post.locked && hasWords(edited?.content ?? body) && <DropdownMenuItem onSelect={() => setTranslateAsked(count => count + 1)}><Languages className="mr-2 h-4 w-4" />Translate</DropdownMenuItem>}
                   {isOwnPost ? (
                     <>
                       {canEdit && <DropdownMenuItem onSelect={() => { setDraftText(edited?.content ?? post.content); setEditing(true); }}><Pencil className="mr-2 h-4 w-4" />Edit post</DropdownMenuItem>}
@@ -409,6 +417,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                     </>
                   ) : (
                     <>
+                      {onLess && <DropdownMenuItem onSelect={onLess}><ThumbsDown className="mr-2 h-4 w-4" />Show less like this</DropdownMenuItem>}
                       <DropdownMenuItem onSelect={() => setReporting({ type: 'post', id: post.id, label: `Post by @${displayUsername}` })}><Flag className="mr-2 h-4 w-4" />Report post</DropdownMenuItem>
                       <DropdownMenuItem className="text-red-300 focus:text-red-200" onSelect={askBlock}><Ban className="mr-2 h-4 w-4" />Block @{displayUsername}</DropdownMenuItem>
                     </>
@@ -420,9 +429,11 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
           </div>
 
           {post.locked ? <LockedPost username={displayUsername} name={displayUsername ? `@${displayUsername}` : 'this member'} /> : (
-            <p className="selectable mt-1.5 text-[16px] text-white/90 leading-[1.6] whitespace-pre-wrap break-words">
-              {editing ? null : renderContent(edited?.content ?? body, goTo)}
-            </p>
+            editing ? null : (
+              <Translate kind="post" id={isRepost && post.original_post_id ? post.original_post_id : post.id} text={edited?.content ?? body} version={edited?.at ?? post.edited_at ?? ''} asked={translateAsked}>
+                {text => <p className="selectable mt-1.5 text-[16px] text-white/90 leading-[1.6] whitespace-pre-wrap break-words">{renderContent(text, goTo)}</p>}
+              </Translate>
+            )
           )}
           {editing && (
             <div className="mt-2 space-y-2">
@@ -571,10 +582,10 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false }: FeedCardPro
                         )}
                       </div>
                       {nested && reply.reply_to_username && <p className="text-[11px] text-white/35">Replying to <button onClick={() => navigateToProfile(reply.reply_to_username ?? undefined)} className="text-lune-300 hover:underline">@{reply.reply_to_username}</button></p>}
-                      {reply.content && <p className="selectable whitespace-pre-wrap text-sm text-white/70 leading-relaxed break-words">{renderContent(reply.content, goTo)}</p>}
+                      {reply.content && <Translate kind="reply" id={reply.id} text={reply.content} className="mt-0.5">{text => <p className="selectable whitespace-pre-wrap text-sm text-white/70 leading-relaxed break-words">{renderContent(text, goTo)}</p>}</Translate>}
                       {reply.image_url && (
                         <button type="button" onClick={() => setOpenPicture(reply.image_url ?? null)} aria-label="Open picture" className="mt-1.5 block overflow-hidden rounded-xl border border-white/10">
-                          <img src={reply.image_url} alt="Picture in reply" loading="lazy" className="max-h-64 max-w-full object-cover" />
+                          <img src={sized(reply.image_url, 640)} alt="Picture in reply" loading="lazy" className="max-h-64 max-w-full object-cover" />
                         </button>
                       )}
                       <div className="mt-1 flex items-center gap-4 text-[11px] text-white/40">

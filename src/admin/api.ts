@@ -108,7 +108,7 @@ export interface AdminReport {
 
 export interface AuditEntry {
   id: string;
-  action: 'suspend' | 'reinstate' | 'remove_post' | 'remove_reply' | 'grant_badge' | 'revoke_badge' | 'resolve_report' | 'dismiss_report' | 'remove_community' | 'remove_story' | 'remove_message' | 'remove_article';
+  action: 'suspend' | 'reinstate' | 'remove_post' | 'remove_reply' | 'grant_badge' | 'revoke_badge' | 'resolve_report' | 'dismiss_report' | 'remove_community' | 'remove_story' | 'remove_message' | 'remove_article' | 'remove_recording';
   reason: string;
   details: { content?: string; expires_at?: string | null; tier?: BadgeTier | null };
   created_at: string;

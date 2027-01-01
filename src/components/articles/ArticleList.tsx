@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
-import { Heart, Loader2, Newspaper } from 'lucide-react';
+import { Bookmark, Heart, Loader2, Newspaper } from 'lucide-react';
 import { EmptyState } from '@/components/lune/Brand';
 import { PostListSkeleton } from '@/components/lune/Skeletons';
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { api } from '@/lib/api';
-import { plainExcerpt, readingMinutes, type ArticlePage, type ArticleSummary } from '@/lib/article';
+import { money, plainExcerpt, readingMinutes, type ArticlePage, type ArticleSummary } from '@/lib/article';
 import { sized } from '@/lib/images';
 import { displayNameOf } from '@/lib/names';
 
-export type ArticleFeed = 'latest' | 'following' | 'mine';
+export type ArticleFeed = 'latest' | 'following' | 'saved' | 'mine';
 
 const Card = ({ article, mine, lead }: { article: ArticleSummary; mine: boolean; lead: boolean }) => {
   const draft = !article.published_at;
@@ -38,7 +38,9 @@ const Card = ({ article, mine, lead }: { article: ArticleSummary; mine: boolean;
           <p className="mt-3.5 flex items-center gap-2 text-xs text-white/50">
             {article.published_at && <><time dateTime={article.published_at}>{format(new Date(article.published_at), 'd MMM yyyy')}</time><span aria-hidden>·</span></>}
             {readingMinutes(article.words)} min read
+            {!!article.price && <span className={`rounded-full px-2 py-0.5 font-semibold ${article.bought ? 'bg-emerald-500/15 text-emerald-200' : 'bg-amber-400/15 text-amber-200'}`}>{article.bought ? 'Bought' : money(article.price)}</span>}
             {article.likes > 0 && <><span aria-hidden>·</span><span className="inline-flex items-center gap-1" aria-label={`${article.likes} likes`}><Heart size={12} className={article.liked ? 'fill-current text-pink-400' : ''} />{article.likes}</span></>}
+            {article.saved && !mine && <Bookmark size={13} className="ml-auto fill-current text-lune-300" aria-label="On your reading list" />}
           </p>
         </div>
       </Link>
