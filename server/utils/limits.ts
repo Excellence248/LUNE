@@ -40,6 +40,9 @@ export const LIMITS = {
   chatAction: [300, 600],
   solanaRpc: [150, 600],
   inbox: [400, 600],
+  delete: [120, 600],
+  accountDelete: [5, 3600],
+  search: [300, 600],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** The caller's IP as Vercel reports it; "local" in development. */

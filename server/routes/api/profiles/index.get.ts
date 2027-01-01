@@ -2,6 +2,7 @@ import { defineHandler } from 'nitro';
 import { getQuery } from 'nitro/h3';
 import { getViewer } from '../../../utils/auth';
 import { sql } from '../../../utils/db';
+import { clientIp, rateLimit } from '../../../utils/limits';
 
 // ?q= searches usernames and display names (up to 10 matches); without q, returns up to ?limit= (max 40)
 // other members to suggest following, newest first.
@@ -11,6 +12,7 @@ export default defineHandler(async (event) => {
   const limit = Math.min(Math.max(Number(query.limit) || 10, 1), 40);
   if (q) {
     if (q.length > 64) return [];
+    await rateLimit('search', clientIp(event));
     // Escape LIKE wildcards so "_" in "Excellence_248" matches only itself.
     const like = `%${q.replace(/[\\%_]/g, c => `\\${c}`)}%`;
     return sql`

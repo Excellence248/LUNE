@@ -16,12 +16,24 @@ const privateV4 = (ip: string) => {
   return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254)
     || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
 };
+/** The eight numbers of an IPv6 address in any spelling, or null. */
+const expandV6 = (ip: string): number[] | null => {
+  const address = ip.replace(/%.*$/, '');
+  if (isIP(address) !== 6) return null;
+  const plain = address.replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/, (_, a, b, c, d) => `${((+a << 8) | +b).toString(16)}:${((+c << 8) | +d).toString(16)}`);
+  const [head, tail] = plain.split('::').map(part => (part ? part.split(':').map(group => parseInt(group, 16)) : []));
+  return tail ? [...head, ...Array<number>(8 - head.length - tail.length).fill(0), ...tail] : head;
+};
+
 export const isPrivateAddress = (ip: string): boolean => {
   if (isIP(ip) === 4) return privateV4(ip);
-  const v6 = ip.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
-  if (mapped) return privateV4(mapped[1]);
-  return v6 === '::' || v6 === '::1' || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || v6.startsWith('ff') || v6.startsWith('64:ff9b') || v6.startsWith('2001:db8');
+  const groups = expandV6(ip);
+  if (!groups) return true; // not an address we can read: never fetch it
+  // Only 2000::/3 is the public internet. Everything else is loopback, link-local, private, multicast, or an IPv4
+  // address in disguise: "::ffff:127.0.0.1", which a URL rewrites to "::ffff:7f00:1", reaches this very server.
+  if (groups[0] < 0x2000 || groups[0] > 0x3fff) return true;
+  // 6to4 (2002::/16), Teredo (2001:0::/32) and documentation addresses (2001:db8::/32) can also lead to an IPv4 one.
+  return groups[0] === 0x2002 || (groups[0] === 0x2001 && (groups[1] === 0 || groups[1] === 0x0db8));
 };
 
 // Resolves the host and refuses private addresses at connect time, so a DNS answer can't change in between.
@@ -42,7 +54,8 @@ export const publicUrl = (raw: string): URL | null => {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   if (url.username || url.password) return null;
   if (url.port && url.port !== '443' && url.port !== '80') return null;
-  const host = url.hostname.replace(/^\[|\]$/g, '');
+  // "localhost." with a dot at the end is the same name as "localhost".
+  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (isIP(host) ? isPrivateAddress(host) : !host.includes('.') || /\.(local|internal|localhost)$/i.test(host) || host === 'localhost') return null;
   url.hash = '';
   return url;

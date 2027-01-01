@@ -46,17 +46,20 @@ test('byte ranges (for skipping ahead in a video)', () => {
 });
 
 test('link previews never fetch private or internal addresses', () => {
-  for (const ip of ['127.0.0.1', '10.0.0.5', '192.168.1.1', '172.16.0.1', '172.31.255.255', '169.254.169.254', '100.64.0.1', '0.0.0.0', '224.0.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:10.1.2.3']) {
+  for (const ip of ['127.0.0.1', '10.0.0.5', '192.168.1.1', '172.16.0.1', '172.31.255.255', '169.254.169.254', '100.64.0.1', '0.0.0.0', '224.0.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:10.1.2.3',
+    // The same addresses as a URL spells them, and other ways to write an IPv4 address inside an IPv6 one.
+    '::ffff:7f00:1', '::ffff:a9fe:a9fe', '::7f00:1', '::ffff:0:7f00:1', '64:ff9b::7f00:1', '2002:7f00:1::', '2001:0:7f00:1::', 'fe80::1%eth0', 'ff02::1', 'not an address']) {
     assert.equal(isPrivateAddress(ip), true, ip);
   }
-  for (const ip of ['8.8.8.8', '1.1.1.1', '172.15.0.1', '172.32.0.1', '93.184.216.34', '2606:4700:4700::1111']) assert.equal(isPrivateAddress(ip), false, ip);
+  for (const ip of ['8.8.8.8', '1.1.1.1', '172.15.0.1', '172.32.0.1', '93.184.216.34', '2606:4700:4700::1111', '2a00:1450:4009:81f::200e', '2001:4860:4860::8888']) assert.equal(isPrivateAddress(ip), false, ip);
 });
 
 test('link previews only accept ordinary public web addresses', () => {
   assert.equal(publicUrl('https://example.com/a?b=1#frag')?.toString(), 'https://example.com/a?b=1');
   assert.ok(publicUrl('http://example.com'));
   for (const bad of ['file:///etc/passwd', 'ftp://example.com', 'javascript:alert(1)', 'https://user:pass@example.com', 'https://example.com:8443/', 'https://localhost/', 'https://intranet/', 'https://printer.local/', 'https://thing.internal/',
-    'http://127.0.0.1/', 'http://169.254.169.254/latest/meta-data/', 'http://[::1]/', 'http://10.0.0.1/', 'not a url', '']) {
+    'http://127.0.0.1/', 'http://169.254.169.254/latest/meta-data/', 'http://[::1]/', 'http://10.0.0.1/', 'not a url',
+    'http://[::ffff:127.0.0.1]/', 'http://[::ffff:169.254.169.254]/latest/meta-data/', 'http://[::127.0.0.1]/', 'http://2130706433/', 'http://0x7f.1/', 'http://localhost./', 'http://metadata.google.internal./', '']) {
     assert.equal(publicUrl(bad), null, bad);
   }
 });
