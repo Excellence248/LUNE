@@ -907,6 +907,9 @@ html.light[data-custom-bg] .lune-space { opacity: 1; }
   html { --glass-blur: 12px; --edge-blur: 10px; }
   html[data-glass='tinted'] { --glass-blur: 10px; }
   .lune-starfield, .lune-nebula { animation: none; }
+  .lune-starlayer, .lune-nebula { transform: none; transition: none; }
+  /* One blur at each screen edge instead of two stacked ones. */
+  .edge-top::after, .edge-bottom::after { content: none; }
   .lune-shooting-star, .lune-grain { display: none; }
   .lune-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
   /* Page switches: a short fade and lift, without blurring the whole page on every frame. */
