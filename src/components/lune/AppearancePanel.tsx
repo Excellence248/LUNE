@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { DEFAULT_CHAT_PRESET, PRESETS, backgroundCss, prepareBackground, resetAppearance, setAppearance, useAppearance, type Background } from '@/lib/appearance';
 import { cn } from '@/lib/utils';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
+import { setGlassChoice, useGlassChoice, type GlassChoice } from '@/lib/glass';
 import { SENSITIVITY_STEPS, setGestureSensitivity, useGestureSensitivity, type GestureSensitivity } from '@/lib/gestures';
 import GestureTryPad from '@/components/lune/GestureTryPad';
 
@@ -13,6 +14,12 @@ const THEMES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: 'dark', label: 'Dark', icon: Moon },
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'system', label: 'Match device', icon: Monitor },
+];
+
+const GLASS: { value: GlassChoice; label: string; hint: string }[] = [
+  { value: 'clear', label: 'Clear', hint: 'See-through' },
+  { value: 'tinted', label: 'Tinted', hint: 'Easier to read' },
+  { value: 'solid', label: 'Solid', hint: 'Fastest' },
 ];
 
 const AREAS: { area: Area; title: string; hint: string; dim: 'appDim' | 'chatDim' }[] = [
@@ -39,6 +46,7 @@ const Tile = ({ selected, label, onClick, style, children }: { selected: boolean
 const AppearancePanel = () => {
   const appearance = useAppearance();
   const theme = useThemeChoice();
+  const glass = useGlassChoice();
   const sensitivity = useGestureSensitivity();
   const [busy, setBusy] = useState<Area | null>(null);
   const [error, setError] = useState('');
@@ -79,6 +87,26 @@ const AppearancePanel = () => {
           ))}
         </div>
         {theme.shown === 'light' && <p className="text-xs text-white/40">Background pictures show in dark mode. Chat wallpapers show in both.</p>}
+      </section>
+
+      <section aria-label="Glass" className="space-y-3">
+        <div>
+          <h3 className="font-display text-lg font-semibold">Glass</h3>
+          <p className="text-sm text-white/45">How much shows through bars, menus and sheets. Choose Solid if Lune feels slow on your phone.</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Glass">
+          {GLASS.map(({ value, label, hint }) => (
+            <button key={value} type="button" role="radio" aria-checked={glass === value} onClick={() => setGlassChoice(value)}
+              className={cn('lune-dark relative flex h-20 flex-col items-center justify-end overflow-hidden rounded-2xl border pb-2 text-xs font-medium text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lune-400',
+                glass === value ? 'border-lune-300 ring-2 ring-lune-400/60' : 'border-white/15 hover:border-white/40')}
+              style={{ background: 'url("/backgrounds/nebula-thumb.jpg") center / cover' }}>
+              <span aria-hidden className={cn('absolute inset-x-3 top-2.5 h-7 rounded-full border border-white/30 shadow-[inset_1px_1px_1px_-0.5px_rgba(255,255,255,0.6)]',
+                value === 'clear' ? 'bg-[#150d28]/20 backdrop-blur-[3px]' : value === 'tinted' ? 'bg-[#150d28]/70 backdrop-blur-[3px]' : 'bg-[#1b1230]')} />
+              <span className="leading-tight [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">{label}</span>
+              <span className="text-[11px] font-normal leading-tight text-white/85 [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">{hint}</span>
+            </button>
+          ))}
+        </div>
       </section>
 
       <section aria-label="Gesture sensitivity" className="space-y-3">

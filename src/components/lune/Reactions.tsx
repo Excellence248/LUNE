@@ -76,7 +76,7 @@ const ReactionButton = ({ likes, mine, disabled, signedIn, onReact }: Props) => 
         }}
         className={cn('group/btn flex items-center gap-1 transition-colors disabled:opacity-40 disabled:pointer-events-none select-none [-webkit-touch-callout:none]', mine ? 'text-pink-400' : 'text-white/40 group-hover/btn:text-pink-400 hover:text-pink-400')}
       >
-        <span className={cn('h-10 w-10 sm:h-8 sm:w-8 rounded-full flex items-center justify-center transition-colors', mine ? 'bg-pink-400/10' : 'group-hover/btn:bg-pink-400/10')}>
+        <span className={cn('h-10 w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors', mine ? 'bg-pink-400/10' : 'group-hover/btn:bg-pink-400/10')}>
           {current && current.kind !== 'like'
             ? <span className="text-[19px] leading-none lune-pop" aria-hidden>{current.emoji}</span>
             : <Heart size={17} strokeWidth={1.9} className={cn(mine && 'fill-current lune-pop')} />}
@@ -88,7 +88,7 @@ const ReactionButton = ({ likes, mine, disabled, signedIn, onReact }: Props) => 
         <>
           <div className="fixed inset-0 z-40" onPointerDown={() => setOpen(false)} />
           <div role="menu" aria-label="Reactions" onMouseEnter={() => { if (hover.current) clearTimeout(hover.current); }}
-            className="absolute bottom-full left-0 z-50 mb-1 flex gap-0.5 rounded-full border border-white/10 bg-popover/95 px-1.5 py-1 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95">
+            className="absolute bottom-full left-0 z-50 mb-1 flex gap-0.5 rounded-full glass-strong px-1.5 py-1 animate-in fade-in zoom-in-95">
             {REACTIONS.map(reaction => (
               <button key={reaction.kind} type="button" role="menuitem" aria-label={reaction.label} title={reaction.label}
                 onClick={() => pick(mine === reaction.kind ? null : reaction.kind)}

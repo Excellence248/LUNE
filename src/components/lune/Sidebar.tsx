@@ -109,15 +109,12 @@ const NavLink = ({
     onClick={onClick}
     aria-current={active ? 'page' : undefined}
     className={cn(
-      'relative flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] transition-all duration-200 group',
+      'relative flex items-center gap-3 px-3 py-2.5 lg:py-2 rounded-full text-[15px] lg:text-[13.5px] transition-all duration-200 group',
       active
-        ? 'text-white bg-gradient-to-r from-lune-500/20 via-lune-500/[0.07] to-transparent'
-        : 'text-white/50 hover:text-white hover:bg-white/[0.04] hover:translate-x-0.5'
+        ? 'text-white glass-thumb'
+        : 'text-white/65 hover:text-white hover:bg-white/[0.04] hover:translate-x-0.5'
     )}
   >
-    {active && (
-      <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-lune-400 shadow-[0_0_12px_2px_rgba(169,116,255,0.6)]" />
-    )}
     <Icon
       size={18}
       strokeWidth={active ? 2.2 : 1.8}
@@ -185,7 +182,7 @@ export const SidebarContent = ({ onClose }: { onClose?: () => void }) => {
             onClick={() => {
               void disconnect().then(() => onClose?.()).catch(() => showError('Log out failed. Please retry.'));
             }}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13.5px] font-medium text-white/40 hover:text-red-300 hover:bg-red-500/[0.06] transition-all"
+            className="w-full flex items-center gap-3 px-3 py-2.5 lg:py-2 rounded-full text-[15px] lg:text-[13.5px] font-medium text-white/60 hover:text-red-300 hover:bg-red-500/[0.06] transition-all"
           >
             <LogOut size={18} strokeWidth={1.8} />
             <span>Log out</span>
@@ -198,7 +195,7 @@ export const SidebarContent = ({ onClose }: { onClose?: () => void }) => {
 
 const Sidebar = () => {
   return (
-    <aside className="fixed left-0 top-0 h-screen w-72 hidden lg:flex flex-col z-50 glass-bar border-r">
+    <aside className="glass fixed bottom-3 left-3 top-3 z-50 hidden w-[16.5rem] flex-col overflow-hidden rounded-[1.75rem] lg:flex">
       <SidebarContent />
     </aside>
   );

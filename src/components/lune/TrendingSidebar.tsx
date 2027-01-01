@@ -73,8 +73,11 @@ const TrendingSidebar = () => {
           <h2 className="font-display font-bold">Audio Spaces</h2>
         </div>
         <p className="text-xs text-white/40 leading-relaxed">
-          An audio-room service isn't connected yet, so live rooms can't be shown.
+          Talk live with other members, or just listen in.
         </p>
+        <Link to="/spaces" className="mt-3 flex h-9 items-center justify-center gap-1.5 rounded-full border border-white/[0.07] text-xs font-semibold text-lune-200 transition-all hover:border-lune-400/30 hover:bg-lune-500/10">
+          See who’s live <ArrowUpRight size={14} />
+        </Link>
       </section>
 
       <div className="flex items-center gap-2 px-2 text-[11px] text-white/25">

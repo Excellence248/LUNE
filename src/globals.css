@@ -44,6 +44,15 @@
 
     --up: 152 70% 50%;
     --down: 355 85% 62%;
+
+    /* Liquid Glass: what the glass is made of in this theme (see "Liquid Glass" below). */
+    --glass-tint: 262 42% 11%;
+    --glass-tint-deep: 264 45% 9%;
+    --glass-shine: 255 255 255;
+    --glass-shine-top: 0.34;
+    --glass-shine-low: 0.12;
+    --glass-edge: 255 255 255 / 0.12;
+    --glass-shadow: 0 0 0 / 0.55;
   }
 
   /* A part of the page that stays dark in light mode (chat wallpapers, calls, the picture viewer, sign-in). */
@@ -82,8 +91,34 @@
     --ring: 271 81% 56%;
     --up: 152 65% 30%;
     --down: 355 75% 47%;
+
+    --glass-tint: 260 60% 99%;
+    --glass-tint-deep: 258 60% 98%;
+    --glass-shine-top: 1;
+    --glass-shine-low: 0.7;
+    --glass-edge: 76 29 149 / 0.12;
+    --glass-shadow: 76 29 149 / 0.28;
   }
 }
+
+/* How clear the glass is. Clear is the standard look; the member can change it in Settings → Appearance. */
+@layer base {
+  html {
+    --glass-see: 0.46; --glass-see-strong: 0.72; --glass-blur: 18px; --glass-saturate: 180%;
+    --edge-blur: 14px; --edge-see: 0.72;
+  }
+  html.light { --glass-see: 0.58; --glass-see-strong: 0.8; --edge-see: 0.7; }
+  html[data-glass='tinted'] { --glass-see: 0.78; --glass-see-strong: 0.9; --glass-blur: 14px; --edge-see: 0.86; }
+  html[data-glass='solid'] { --glass-see: 1; --glass-see-strong: 1; --edge-see: 1; }
+  /* The device asks for less transparency or more contrast: that wins unless the glass is already solid. */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    html:not([data-glass='solid']) { --glass-see: 0.95; --glass-see-strong: 0.98; --edge-see: 0.96; }
+  }
+}
+/* Solid glass costs nothing to draw: no blur at all, for older phones. */
+html[data-glass='solid'] :is(.glass, .glass-strong, .glass-bar, .tg-pill),
+html[data-glass='solid'] :is(.edge-top, .edge-bottom)::before,
+html[data-glass='solid'] :is(.edge-top, .edge-bottom)::after { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 @layer base {
   * {
@@ -162,46 +197,92 @@
   }
 
   /*
-   * Liquid-glass surfaces (iOS style): translucent tint, heavy blur + saturation boost,
-   * a specular top edge, a hairline rim and a soft drop shadow.
+   * Liquid Glass. Glass is for what floats above the page: bars, menus, sheets, chat controls. It blurs and
+   * brightens what is behind it, catches light on its top-left and bottom-right edges, and casts a soft shadow.
+   * Things you read (cards, lists: .glass-soft and .lune-card) are a quiet tint, so text stays clear.
+   *
+   *   --glass-see   how solid the tint is. Set by the member's choice: html[data-glass] (src/lib/glass.ts)
+   *   --glass-blur  how strongly the background is blurred
    */
-  .glass {
-    background: linear-gradient(145deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.07));
-    -webkit-backdrop-filter: blur(20px) saturate(170%);
-    backdrop-filter: blur(20px) saturate(170%);
-    border: 1px solid rgba(255,255,255,0.14);
+  .glass, .glass-strong, .glass-bar, .tg-pill {
+    background-color: hsl(var(--glass-tint) / var(--glass-see));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    border: 1px solid rgb(var(--glass-edge));
     box-shadow:
-      inset 0 1px 0 0 rgba(255,255,255,0.30),
-      inset 0 -1px 0 0 rgba(255,255,255,0.04),
-      inset 0 0 24px 0 rgba(255,255,255,0.03),
-      0 12px 40px -12px rgba(0,0,0,0.6);
+      inset 1px 1px 1px -0.5px rgb(var(--glass-shine) / var(--glass-shine-top)),
+      inset -1px -1px 1px -0.5px rgb(var(--glass-shine) / var(--glass-shine-low)),
+      inset 0 0 18px -6px rgb(var(--glass-shine) / 0.10),
+      0 10px 34px -14px rgb(var(--glass-shadow));
   }
+  /* Menus, sheets and dialogs hold text over anything, so they are always more solid than a bar. */
   .glass-strong {
-    background: linear-gradient(145deg, rgba(60,40,100,0.55), rgba(25,15,50,0.55));
-    -webkit-backdrop-filter: blur(40px) saturate(200%);
-    backdrop-filter: blur(40px) saturate(200%);
-    border: 1px solid rgba(255,255,255,0.16);
+    background-color: hsl(var(--glass-tint-deep) / var(--glass-see-strong));
+    -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.6)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(calc(var(--glass-blur) * 1.6)) saturate(var(--glass-saturate));
     box-shadow:
-      inset 0 1px 0 0 rgba(255,255,255,0.28),
-      0 24px 60px -16px rgba(0,0,0,0.75);
-  }
-  .glass-bar {
-    background: rgba(18,10,36,0.45);
-    -webkit-backdrop-filter: blur(22px) saturate(170%);
-    backdrop-filter: blur(22px) saturate(170%);
-    border-color: rgba(255,255,255,0.10);
-    box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.12);
+      inset 1px 1px 1px -0.5px rgb(var(--glass-shine) / var(--glass-shine-top)),
+      inset -1px -1px 1px -0.5px rgb(var(--glass-shine) / var(--glass-shine-low)),
+      0 28px 70px -24px rgb(var(--glass-shadow));
   }
   .glass-soft {
-    background: linear-gradient(145deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03));
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    backdrop-filter: blur(12px) saturate(150%);
-    border: 1px solid rgba(255,255,255,0.10);
-    box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.16);
+    background: linear-gradient(145deg, rgba(255,255,255,0.075), rgba(255,255,255,0.03));
+    border: 1px solid rgba(255,255,255,0.09);
+    box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.09);
+  }
+  /* The lit part of a tab bar or switcher. */
+  .glass-thumb {
+    background: rgb(var(--glass-shine) / 0.13);
+    box-shadow: inset 1px 1px 1px -0.5px rgb(var(--glass-shine) / 0.4), inset -1px -1px 1px -0.5px rgb(var(--glass-shine) / 0.14), 0 4px 14px -6px rgb(var(--glass-shadow));
+  }
+  html.light .glass-thumb { background: rgb(var(--lune-500) / 0.13); }
+  /* The accent-coloured glass of a main action, like the "+" button. */
+  .glass-accent {
+    background-image: linear-gradient(160deg, rgb(var(--lune-400) / 0.92), rgb(var(--lune-600) / 0.92));
+    border: 1px solid rgba(255,255,255,0.28);
+    color: #fff;
+    box-shadow:
+      inset 1px 1.5px 1px -0.5px rgba(255,255,255,0.65),
+      inset -1px -1px 1px -0.5px rgba(255,255,255,0.28),
+      0 12px 28px -10px hsl(271 91% 55% / 0.75);
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass, .glass-strong, .glass-bar, .glass-soft { background: hsl(260 35% 9% / 0.95); }
+    .glass, .glass-strong, .glass-bar, .tg-pill { background-color: hsl(var(--glass-tint-deep) / 0.97); }
   }
+
+  /*
+   * Scroll edges: the page melts into a soft blur under the floating bars instead of stopping at a hard line.
+   * Two layers, the far one weaker, so the blur fades in. They are pseudo-elements so that glass inside the bar
+   * can still blur the page (glass inside a blurred parent only sees the parent).
+   */
+  .edge-top::before, .edge-top::after, .edge-bottom::before, .edge-bottom::after {
+    content: ""; position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none;
+  }
+  .edge-top::before, .edge-bottom::before {
+    -webkit-backdrop-filter: blur(var(--edge-blur)); backdrop-filter: blur(var(--edge-blur));
+  }
+  .edge-top::after, .edge-bottom::after {
+    -webkit-backdrop-filter: blur(calc(var(--edge-blur) / 4)); backdrop-filter: blur(calc(var(--edge-blur) / 4));
+  }
+  .edge-top::before {
+    top: 0; bottom: 0;
+    background: linear-gradient(to bottom, hsl(var(--background) / var(--edge-see)), hsl(var(--background) / calc(var(--edge-see) * 0.7)));
+    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent); mask-image: linear-gradient(to bottom, #000 62%, transparent);
+  }
+  .edge-top::after {
+    top: 0; bottom: -14px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  }
+  .edge-bottom::before {
+    bottom: 0; top: 30%;
+    background: linear-gradient(to top, hsl(var(--background) / var(--edge-see)), transparent);
+    -webkit-mask-image: linear-gradient(to top, #000 45%, transparent); mask-image: linear-gradient(to top, #000 45%, transparent);
+  }
+  .edge-bottom::after {
+    bottom: 0; top: 0;
+    -webkit-mask-image: linear-gradient(to top, #000 30%, transparent); mask-image: linear-gradient(to top, #000 30%, transparent);
+  }
+
   /* Static star texture for banners (the page-wide parallax field lives in CosmicFX). */
   .lune-stars {
     background-image:
@@ -702,14 +783,7 @@ html[data-custom-bg] body { background: transparent; }
 
 /* Messages, Telegram-style: floating glass pills, solid bubbles with little tails, a patterned wallpaper. */
 @layer components {
-  .tg-pill {
-    background: rgba(26, 19, 44, 0.62);
-    -webkit-backdrop-filter: blur(22px) saturate(170%);
-    backdrop-filter: blur(22px) saturate(170%);
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 10px 30px -14px rgba(0, 0, 0, 0.7);
-  }
-  .tg-in { background: #2a2340; color: #f4f0ff; }
+  .tg-in { background: #2a2340; color: #f4f0ff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1); }
   .tg-out { background: linear-gradient(160deg, #9d6dff 0%, #7c3aed 75%); color: #fff; }
   .tg-bubble { position: relative; box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.35); }
   .tg-tail-in::after {
@@ -727,9 +801,6 @@ html[data-custom-bg] body { background: transparent; }
   .tg-row-active {
     background: linear-gradient(100deg, rgba(139, 92, 246, 0.82), rgba(109, 40, 217, 0.6));
     box-shadow: 0 10px 26px -12px rgba(139, 92, 246, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  }
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .tg-pill { background: hsl(260 35% 14% / 0.96); }
   }
 }
 
@@ -750,21 +821,6 @@ html.light body {
 /* The star field and cursor glow belong to the dark sky. */
 html.light .lune-space, html.light .lune-cursor-aura { display: none; }
 
-html.light .glass:not(.lune-dark .glass) {
-  background: linear-gradient(145deg, rgba(255,255,255,0.92), rgba(255,255,255,0.72));
-  border: 1px solid rgba(76,29,149,0.12);
-  box-shadow: inset 0 1px 0 0 #fff, 0 12px 40px -16px rgba(76,29,149,0.25);
-}
-html.light .glass-strong:not(.lune-dark .glass-strong) {
-  background: linear-gradient(145deg, rgba(255,255,255,0.97), rgba(247,243,255,0.95));
-  border: 1px solid rgba(76,29,149,0.14);
-  box-shadow: inset 0 1px 0 0 #fff, 0 24px 60px -20px rgba(76,29,149,0.35);
-}
-html.light .glass-bar:not(.lune-dark .glass-bar) {
-  background: rgba(255,255,255,0.78);
-  border-color: rgba(76,29,149,0.10);
-  box-shadow: inset 0 -1px 0 0 rgba(76,29,149,0.04);
-}
 html.light .glass-soft:not(.lune-dark .glass-soft) {
   background: linear-gradient(145deg, rgba(255,255,255,0.8), rgba(255,255,255,0.55));
   border: 1px solid rgba(76,29,149,0.10);
@@ -814,20 +870,32 @@ html.light[data-custom-bg] .lune-space { opacity: 1; }
 :where(html.light) .text-white\/60:where(:not(.lune-dark .text-white\/60)) { color: rgb(var(--ink) / 0.82); }
 :where(html.light) .placeholder\:text-white\/60:where(:not(.lune-dark .placeholder\:text-white\/60))::placeholder { color: rgb(var(--ink) / 0.82); }
 
+/* Dark mode: the quietest text was under the 4.5:1 contrast people need to read it, so it is a step brighter. */
+:where(html:not(.light), .lune-dark) .text-white\/25 { color: rgb(var(--ink) / 0.5); }
+:where(html:not(.light), .lune-dark) .placeholder\:text-white\/25::placeholder { color: rgb(var(--ink) / 0.5); }
+:where(html:not(.light), .lune-dark) .text-white\/30 { color: rgb(var(--ink) / 0.52); }
+:where(html:not(.light), .lune-dark) .placeholder\:text-white\/30::placeholder { color: rgb(var(--ink) / 0.52); }
+:where(html:not(.light), .lune-dark) .text-white\/35 { color: rgb(var(--ink) / 0.55); }
+:where(html:not(.light), .lune-dark) .placeholder\:text-white\/35::placeholder { color: rgb(var(--ink) / 0.55); }
+:where(html:not(.light), .lune-dark) .text-white\/40 { color: rgb(var(--ink) / 0.58); }
+:where(html:not(.light), .lune-dark) .placeholder\:text-white\/40::placeholder { color: rgb(var(--ink) / 0.58); }
+:where(html:not(.light), .lune-dark) .text-white\/45 { color: rgb(var(--ink) / 0.62); }
+:where(html:not(.light), .lune-dark) .placeholder\:text-white\/45::placeholder { color: rgb(var(--ink) / 0.62); }
+:where(html:not(.light), .lune-dark) .text-white\/50 { color: rgb(var(--ink) / 0.66); }
+:where(html:not(.light), .lune-dark) .placeholder\:text-white\/50::placeholder { color: rgb(var(--ink) / 0.66); }
+
 /*
- * Phones and tablets: the drifting star field, its blended grain and the glass blur behind every card
- * were redrawn on every frame while scrolling, which made the Android app lag. On touch screens the
- * stars hold still, the grain and shooting stars go, and glass becomes a near-solid tint instead of a
- * live blur. Desktops keep the full effect.
+ * Phones and tablets: the drifting star field, its blended grain and a live blur behind every card were redrawn
+ * on every frame while scrolling, which made the Android app lag. On touch screens the stars hold still, the
+ * grain and shooting stars go, and cards are a plain tint. Only the few things that float (bars, menus, sheets)
+ * keep their blur, with a smaller radius.
  */
 @media (hover: none), (pointer: coarse) {
+  html { --glass-blur: 12px; --edge-blur: 10px; }
+  html[data-glass='tinted'] { --glass-blur: 10px; }
   .lune-starfield, .lune-nebula { animation: none; }
   .lune-shooting-star, .lune-grain { display: none; }
-  .glass, .glass-strong, .glass-bar, .glass-soft { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  html:not(.light) .glass { background: linear-gradient(145deg, hsl(262 30% 15% / 0.94), hsl(262 34% 10% / 0.94)); }
-  html:not(.light) .glass-strong { background: linear-gradient(145deg, hsl(266 40% 17% / 0.97), hsl(262 42% 11% / 0.97)); }
-  html:not(.light) .glass-bar { background: hsl(262 42% 8% / 0.95); }
-  html:not(.light) .glass-soft { background: linear-gradient(145deg, hsl(262 26% 14% / 0.92), hsl(262 30% 10% / 0.92)); }
+  .lune-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
   /* Page switches: a short fade and lift, without blurring the whole page on every frame. */
   .lune-page-enter { animation: lune-page-in-touch 0.25s ease-out both; }
 }
@@ -875,9 +943,6 @@ html.light .lune-card:not(.lune-dark .lune-card) {
   border-color: rgba(76,29,149,0.09);
   box-shadow: 0 1px 2px rgba(46,16,90,0.05), 0 12px 32px -18px rgba(76,29,149,0.28);
 }
-html.light .glass-strong:not(.lune-dark .glass-strong) {
-  box-shadow: 0 2px 6px rgba(46,16,90,0.06), 0 28px 64px -24px rgba(76,29,149,0.38);
-}
 html.light article:not(.lune-dark article):hover { background-color: rgba(124,58,237,0.035); }
 html.light .lune-btn:not(.lune-dark .lune-btn) {
   box-shadow: 0 0 0 1px hsl(271 91% 75% / 0.35) inset, 0 1px 2px rgba(46,16,90,0.2), 0 10px 24px -10px hsl(271 81% 50% / 0.65);
@@ -902,7 +967,6 @@ html.light .chat-glass {
 html.light .chat-glass-bar { background: rgba(255,255,255,0.78); box-shadow: inset 0 -1px 0 0 rgba(76,29,149,0.06); }
 html.light .chat-bubble-them { background: #fff; border-color: rgba(76,29,149,0.1); box-shadow: 0 2px 8px -4px rgba(76,29,149,0.25); }
 html.light .chat-field { background: rgba(255,255,255,0.92); border-color: rgba(76,29,149,0.16); box-shadow: 0 8px 24px -14px rgba(76,29,149,0.3); }
-html.light .tg-pill { background: rgba(255,255,255,0.8); border-color: rgba(76,29,149,0.12); box-shadow: inset 0 1px 0 #fff, 0 10px 30px -14px rgba(76,29,149,0.3); }
 html.light .tg-in { background: #fff; color: #1c1030; }
 html.light .tg-bubble { box-shadow: 0 1px 2px rgba(46,16,90,0.14); }
 html.light .tg-tail-in::after { background: #fff; }
