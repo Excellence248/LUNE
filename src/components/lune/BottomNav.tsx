@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Home, Search, Plus, MessageCircle, User } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import CreatePost from '@/components/lune/CreatePost';
 import { cn } from '@/lib/utils';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { useGlassSlider } from '@/hooks/useGlassSlider';
 import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 
 // Four tabs in one capsule, and a separate "+" to write a post. Activity is the bell at the top; Communities,
@@ -17,6 +18,9 @@ const tabs = [
   { icon: MessageCircle, label: 'Messages', path: '/messages' },
   { icon: User, label: 'Profile', path: '/profile' },
 ];
+
+// Every page draws its own bar, so the glass remembers where it was and glides on from there.
+let lastTab = -1;
 
 /**
  * Shrinks the bar to icons while you scroll down, so the feed gets the room, and grows it back when you scroll
@@ -48,7 +52,11 @@ const BottomNav = () => {
   const compact = useCompactOnScroll(location.pathname);
   // The "+" opens a post box right where you are, on any page: no scrolling back to the top of Home.
   const [composing, setComposing] = useState(false);
-  const still = useReducedMotion();
+  const navigate = useNavigate();
+  const active = tabs.findIndex(({ path }) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`)));
+  const from = useRef(lastTab);
+  useEffect(() => { lastTab = active; }, [active]);
+  const slider = useGlassSlider({ count: tabs.length, index: active, from: from.current, onSelect: index => navigate(tabs[index].path) });
 
   return (
     <div className="edge-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 pt-10 lg:hidden">
@@ -60,13 +68,17 @@ const BottomNav = () => {
       >
         <nav
           aria-label="Primary"
+          {...slider.bind}
           className={cn(
-            'glass pointer-events-auto grid min-w-0 flex-1 grid-cols-4 rounded-full p-1 transition-[height] duration-300 ease-out motion-reduce:transition-none',
+            'glass pointer-events-auto min-w-0 flex-1 touch-none select-none rounded-full p-1 transition-[height] duration-300 ease-out motion-reduce:transition-none',
             compact ? 'h-12' : 'h-16',
           )}
         >
-          {tabs.map(item => {
-            const isActive = item.path === '/' ? location.pathname === '/' : location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+          <div ref={slider.track} className="relative grid h-full grid-cols-4">
+          <motion.span {...slider.glass} aria-hidden data-held={slider.held || undefined} className="glass-thumb pointer-events-none absolute inset-y-0 left-0 rounded-full" />
+          {tabs.map((item, index) => {
+            const isActive = index === active;
+            const lit = slider.held ? index === slider.over : isActive;
             return (
               <Link
                 key={item.path}
@@ -75,20 +87,14 @@ const BottomNav = () => {
                 aria-current={isActive ? 'page' : undefined}
                 // Tapping the tab you are on goes back to the top, as people expect from a phone app.
                 onClick={() => { if (location.pathname === item.path) window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                draggable={false}
                 className="relative flex min-w-0 flex-col items-center justify-center rounded-full transition-transform active:scale-95"
               >
-                {isActive && (
-                  <motion.span
-                    layoutId="bottomnav-pill"
-                    className="glass-thumb absolute inset-0 rounded-full"
-                    transition={still ? { duration: 0 } : { type: 'spring', bounce: 0.25, duration: 0.5 }}
-                  />
-                )}
-                <span className="relative">
+                <span className={cn('relative transition-transform duration-200 ease-out motion-reduce:transition-none', slider.held && lit && '-translate-y-0.5 scale-[1.18]')}>
                   <item.icon
                     size={22}
-                    strokeWidth={isActive ? 2.3 : 1.9}
-                    className={cn('transition-colors', isActive ? 'text-lune-300' : 'text-white/80')}
+                    strokeWidth={lit ? 2.3 : 1.9}
+                    className={cn('transition-colors', lit ? 'text-lune-300' : 'text-white/80')}
                   />
                   {item.path === '/messages' && unreadMessages > 0 && (
                     <span aria-hidden className="absolute -right-2.5 -top-1.5 min-w-[1rem] rounded-full bg-lune-500 px-1 text-center text-[10px] font-semibold leading-4 text-snow">{unreadMessages > 99 ? '99+' : unreadMessages}</span>
@@ -99,7 +105,7 @@ const BottomNav = () => {
                   className={cn(
                     'relative overflow-hidden text-[10.5px] font-medium leading-4 transition-all duration-300 motion-reduce:transition-none',
                     compact ? 'max-h-0 opacity-0' : 'mt-0.5 max-h-4 opacity-100',
-                    isActive ? 'text-white' : 'text-white/70',
+                    lit ? 'text-white' : 'text-white/70',
                   )}
                 >
                   {item.label}
@@ -107,6 +113,7 @@ const BottomNav = () => {
               </Link>
             );
           })}
+          </div>
         </nav>
         <button
           type="button"

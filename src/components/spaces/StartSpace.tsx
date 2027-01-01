@@ -81,10 +81,10 @@ const StartSpace = ({ canPlan, onClose, onPlanned }: { canPlan: boolean; onClose
                 <span><span className="block text-sm font-medium">People can ask to speak</span><span className="block text-xs text-white/50">You choose who comes up. You can also invite anyone.</span></span>
                 <Switch checked={requests} onCheckedChange={setRequests} aria-label="People can ask to speak" />
               </label>
-              {canPlan && <label className="flex items-center justify-between gap-4">
+              <label className="flex items-center justify-between gap-4">
                 <span><span className="block text-sm font-medium">Live chat</span><span className="block text-xs text-white/50">Listeners can write while you talk.</span></span>
                 <Switch checked={chat} onCheckedChange={setChat} aria-label="Live chat" />
-              </label>}
+              </label>
             </div>
           )}
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}

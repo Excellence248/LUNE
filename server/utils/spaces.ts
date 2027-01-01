@@ -2,7 +2,7 @@ import { HTTPError, getRouterParam, type H3Event } from 'nitro/h3';
 import { sql } from './db';
 
 let cached: { at: number; ready: boolean } | null = null;
-/** True once migration 20270102_spaces.sql is applied (chat, reactions, removing people, planned spaces). */
+/** True once migration 20270102_spaces.sql is applied (planned spaces and their reminders). */
 export const spacesReady = async () => {
   if (cached && Date.now() - cached.at < (cached.ready ? 3600_000 : 30_000)) return cached.ready;
   const [row] = await sql`select to_regclass('public.spaces_scheduled') is not null as ready`;

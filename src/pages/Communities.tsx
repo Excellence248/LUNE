@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CardGridSkeleton } from '@/components/lune/Skeletons';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2, Plus, Search, Users, ImagePlus } from 'lucide-react';
+import Segmented from '@/components/lune/Segmented';
 import Layout from '@/components/lune/Layout';
 import UnavailableFeature from '@/components/lune/UnavailableFeature';
 import PullToRefresh from '@/components/lune/PullToRefresh';
@@ -166,11 +167,7 @@ const Communities = () => {
           <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search communities" aria-label="Search communities" className="lune-input w-full pl-10 text-[16px]" />
         </div>
         {user && (
-          <div className="flex rounded-full border border-white/10 p-0.5 text-sm" role="tablist">
-            {([['Discover', false], ['My communities', true]] as const).map(([label, value]) => (
-              <button key={label} role="tab" aria-selected={mine === value} onClick={() => setMine(value)} className={cn('rounded-full px-4 py-1.5 transition-colors', mine === value ? 'bg-lune-500/25 text-white' : 'text-white/50 hover:text-white')}>{label}</button>
-            ))}
-          </div>
+          <Segmented label="Communities" value={mine ? 'mine' : 'all'} options={[['all', 'Discover'], ['mine', 'My communities']]} onChange={(next: 'all' | 'mine') => setMine(next === 'mine')} className="min-w-[17rem]" />
         )}
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}

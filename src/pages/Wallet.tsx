@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ArrowDownLeft, ArrowUpRight, BadgeCheck, Copy, ExternalLink, Loader2, RefreshCw, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
+import Segmented from '@/components/lune/Segmented';
 import Layout from '@/components/lune/Layout';
 import { EmptyState, PageHeader } from '@/components/lune/Brand';
 import { SummarySkeleton } from '@/components/lune/Skeletons';
@@ -157,12 +158,7 @@ const Wallet = () => {
             <div className="lune-card mb-6 overflow-hidden">
               <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
                 <h2 className="font-semibold text-white">Tips</h2>
-                <div className="flex rounded-full border border-white/10 p-0.5 text-xs" role="tablist" aria-label="Show tips">
-                  {(['all', 'received', 'sent'] as const).map(option => (
-                    <button key={option} type="button" role="tab" aria-selected={tab === option} onClick={() => setTab(option)}
-                      className={cn('rounded-full px-3 py-1 capitalize', tab === option ? 'bg-lune-500/30 text-white' : 'text-white/50 hover:text-white')}>{option}</button>
-                  ))}
-                </div>
+                <Segmented label="Show tips" value={tab} options={[['all', 'All'], ['received', 'Received'], ['sent', 'Sent']]} onChange={(next: 'all' | 'received' | 'sent') => setTab(next)} className="h-10 w-60" />
               </div>
               {tips.length ? (
                 <ul className="divide-y divide-white/[0.05]">

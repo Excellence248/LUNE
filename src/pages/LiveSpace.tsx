@@ -177,7 +177,7 @@ const Room = ({ id, room, me }: { id: string; room: SpaceRoom; me: string }) => 
 
   return (
     <Layout>
-      <div className={cn('mx-auto', wide && room.extras ? 'grid max-w-6xl grid-cols-[minmax(0,1fr)_22rem] gap-6' : 'max-w-3xl')}>
+      <div className={cn('mx-auto', wide ? 'grid max-w-6xl grid-cols-[minmax(0,1fr)_22rem] gap-6' : 'max-w-3xl')}>
         <div className="pb-28">
           <div className="flex items-center gap-2">
             <button type="button" onClick={minimize} aria-label="Minimize and keep listening" title="Minimize and keep listening" className="glass flex h-11 w-11 items-center justify-center rounded-full"><ChevronDown size={20} /></button>
@@ -220,14 +220,14 @@ const Room = ({ id, room, me }: { id: string; room: SpaceRoom; me: string }) => 
             {listeners.length > AUDIENCE && <button type="button" onClick={() => setSheet('people')} className="mt-5 h-10 w-full rounded-full bg-white/[0.05] text-sm font-medium text-white/70 hover:bg-white/10">and {listeners.length - AUDIENCE} more</button>}
           </section>
         </div>
-        {wide && room.extras && (
+        {wide && (
           <aside aria-label="Live chat" className="glass-soft sticky top-24 flex h-[calc(100dvh-8rem)] flex-col overflow-hidden rounded-3xl">
             <h2 className="border-b border-white/[0.07] px-4 py-3.5 font-semibold">Live chat</h2>{chat}
           </aside>
         )}
       </div>
 
-      <div className={cn('pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-3 lg:bottom-6 lg:pl-72', wide && room.extras && 'xl:pr-[23.5rem]')}>
+      <div className={cn('pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-3 lg:bottom-6 lg:pl-72', wide && 'xl:pr-[23.5rem]')}>
         <div role="toolbar" aria-label="Space controls" className="glass-strong pointer-events-auto flex items-center gap-1 rounded-full p-1.5">
           {room.role !== 'listener' ? (
             <button type="button" onClick={room.toggleMute} aria-pressed={!room.muted} className={cn('flex h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold', room.muted ? 'bg-white/10 text-white' : 'glass-accent')}>{room.muted ? <MicOff size={18} /> : <Mic size={18} />}{room.muted ? 'Unmute' : 'Mute'}</button>
@@ -236,15 +236,13 @@ const Room = ({ id, room, me }: { id: string; room: SpaceRoom; me: string }) => 
           ) : (
             <button type="button" onClick={room.raiseHand} disabled={connecting} aria-pressed={room.hand} className={cn('flex h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold disabled:opacity-50', room.hand ? 'bg-amber-400 text-neutral-900' : 'bg-white/10 text-white')}><Hand size={18} />{room.hand ? 'Lower hand' : 'Ask to speak'}</button>
           )}
-          {room.extras && (
-            <Popover open={emojis} onOpenChange={setEmojis}>
-              <PopoverTrigger asChild><button type="button" aria-label="React" className={round}><SmilePlus size={20} /></button></PopoverTrigger>
-              <PopoverContent side="top" sideOffset={14} className="glass-strong flex w-auto gap-0.5 rounded-full p-1.5">
-                {SPACE_REACTIONS.map(emoji => <button key={emoji} type="button" aria-label={`React with ${emoji}`} onClick={() => room.react(emoji)} className="flex h-11 w-11 items-center justify-center rounded-full text-2xl transition-transform hover:bg-white/10 active:scale-125">{emoji}</button>)}
-              </PopoverContent>
-            </Popover>
-          )}
-          {room.extras && !wide && <button type="button" onClick={() => setSheet('chat')} aria-label={unread ? `Chat, ${unread} new` : 'Chat'} className={cn(round, 'relative')}><MessageCircle size={20} />{unread > 0 && <span aria-hidden className="absolute right-1 top-1 min-w-[1.1rem] rounded-full bg-lune-500 px-1 text-center text-[10px] font-semibold leading-[1.1rem] text-snow">{unread > 9 ? '9+' : unread}</span>}</button>}
+          <Popover open={emojis} onOpenChange={setEmojis}>
+            <PopoverTrigger asChild><button type="button" aria-label="React" className={round}><SmilePlus size={20} /></button></PopoverTrigger>
+            <PopoverContent side="top" sideOffset={14} className="glass-strong flex w-auto gap-0.5 rounded-full p-1.5">
+              {SPACE_REACTIONS.map(emoji => <button key={emoji} type="button" aria-label={`React with ${emoji}`} onClick={() => room.react(emoji)} className="flex h-11 w-11 items-center justify-center rounded-full text-2xl transition-transform hover:bg-white/10 active:scale-125">{emoji}</button>)}
+            </PopoverContent>
+          </Popover>
+          {!wide && <button type="button" onClick={() => setSheet('chat')} aria-label={unread ? `Chat, ${unread} new` : 'Chat'} className={cn(round, 'relative')}><MessageCircle size={20} />{unread > 0 && <span aria-hidden className="absolute right-1 top-1 min-w-[1.1rem] rounded-full bg-lune-500 px-1 text-center text-[10px] font-semibold leading-[1.1rem] text-snow">{unread > 9 ? '9+' : unread}</span>}</button>}
           <button type="button" onClick={leave} aria-label={isHost ? 'End space' : 'Leave'} title={isHost ? 'End space' : 'Leave'} className={cn(round, 'bg-red-500/20 text-red-300 hover:bg-red-500/30')}>{isHost ? <PhoneOff size={19} /> : <LogOut size={19} />}</button>
         </div>
       </div>
@@ -264,7 +262,7 @@ const Room = ({ id, room, me }: { id: string; room: SpaceRoom; me: string }) => 
             <SheetTitle>Space settings</SheetTitle><SheetDescription className="mt-1">Changes apply straight away.</SheetDescription>
             <div className="mt-5 space-y-5">
               <label className="flex items-center justify-between gap-4"><span><span className="block text-sm font-medium">People can ask to speak</span><span className="block text-xs text-white/50">You can still invite anyone.</span></span><Switch checked={info.requests} onCheckedChange={requests => room.setOptions({ requests })} aria-label="People can ask to speak" /></label>
-              {room.extras && <label className="flex items-center justify-between gap-4"><span><span className="block text-sm font-medium">Live chat</span><span className="block text-xs text-white/50">When off, only you and co-hosts can write.</span></span><Switch checked={info.chat} onCheckedChange={value => room.setOptions({ chat: value })} aria-label="Live chat" /></label>}
+              <label className="flex items-center justify-between gap-4"><span><span className="block text-sm font-medium">Live chat</span><span className="block text-xs text-white/50">When off, only you and co-hosts can write.</span></span><Switch checked={info.chat} onCheckedChange={value => room.setOptions({ chat: value })} aria-label="Live chat" /></label>
             </div>
           </SheetContent>
         </Sheet>

@@ -38,7 +38,7 @@ export default defineHandler(async (event) => {
        (select coalesce(max(id), 0)::bigint from public.space_signals where space_id = $1 and created_at < now() - interval '250 milliseconds') as last,
        (select host_id from public.spaces_live where space_id = $1 and last_seen > now() - interval '30 seconds') as host_id,
        exists (select 1 from public.spaces_live l where l.space_id = $1 and l.host_id <> $2 and public.is_blocked_between(l.host_id, $2)) as blocked,
-       ${ready ? 'exists (select 1 from public.space_bans b where b.space_id = $1 and b.member_id = $2)' : 'false'} as removed,
+       exists (select 1 from public.spaces_live l where l.space_id = $1 and l.lobby->'banned' ? $2::text) as removed,
        ${ready ? '(select s.host_id from public.spaces_scheduled s where s.space_id = $1)' : 'null::uuid'} as planned_by`, [space, profile.id]);
   if (removed) throw new HTTPError('The host removed you from this space.', { status: 403 });
   if (blocked) throw new HTTPError('You can’t join this space.', { status: 403 });
@@ -63,6 +63,7 @@ export default defineHandler(async (event) => {
       insert into public.spaces_live (space_id, host_id, lobby, last_seen) values (${space}, ${profile.id}, ${JSON.stringify(lobby)}::jsonb, now() + make_interval(secs => ${grace}))
       on conflict (space_id) do update set host_id = excluded.host_id, last_seen = excluded.last_seen,
         lobby = case when spaces_live.host_id = excluded.host_id then excluded.lobby || jsonb_build_object(
+          'banned', coalesce(spaces_live.lobby->'banned', '[]'::jsonb),
           'title', coalesce(spaces_live.lobby->'title', excluded.lobby->'title'),
           'topic', coalesce(nullif(excluded.lobby->'topic', 'null'::jsonb), spaces_live.lobby->'topic', 'null'::jsonb),
           'chat', case when ${typeof body.lobby?.chat === 'boolean'}::boolean then excluded.lobby->'chat' else coalesce(spaces_live.lobby->'chat', 'true'::jsonb) end,
@@ -106,7 +107,6 @@ export default defineHandler(async (event) => {
           else 'listener' end),
       last_seen = excluded.last_seen`;
   if (Math.random() < 0.05) await sql`delete from public.space_signals where created_at < now() - interval '2 minutes'`;
-  if (ready && Math.random() < 0.002) await sql`delete from public.space_bans where created_at < now() - interval '2 days'`;
 
   const [members, signals, [room]] = await Promise.all([
     // `away`: in the background and not heard from for 10 seconds, so the phone has paused them.
@@ -114,10 +114,10 @@ export default defineHandler(async (event) => {
       select (meta - 'grace') || jsonb_build_object('away', coalesce((meta->>'grace')::int, 0) > 0 and last_seen < now() + make_interval(secs => (meta->>'grace')::int - 10)) as meta
       from public.space_members where space_id = ${space} and last_seen > now() - interval '10 seconds'`,
     sql`
-      select id, from_id, to_id, event, payload from public.space_signals
+      select id, from_id, to_id, case when payload->>'type' in ('chat', 'reaction') then payload->>'type' else event end as event, payload from public.space_signals
       where space_id = ${space} and id > ${after} and id <= ${last} and from_id <> ${profile.id} and (to_id is null or to_id = ${profile.id})
       order by id limit 200`,
-    sql`select lobby from public.spaces_live where space_id = ${space}`,
+    sql`select lobby - 'banned' as lobby from public.spaces_live where space_id = ${space}`,
   ]);
-  return { me: profile.id, members: members.map(row => row.meta), signals, last: Math.max(after, Number(last)), room: room?.lobby ?? null, extras: ready };
+  return { me: profile.id, members: members.map(row => row.meta), signals, last: Math.max(after, Number(last)), room: room?.lobby ?? null };
 });

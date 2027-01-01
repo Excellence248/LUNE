@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { RowListSkeleton } from '@/components/lune/Skeletons';
 import { Link } from 'react-router-dom';
 import { Crown, Loader2, Trophy } from 'lucide-react';
+import Segmented from '@/components/lune/Segmented';
 import Layout from '@/components/lune/Layout';
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
 import { EmptyState, PageHeader } from '@/components/lune/Brand';
@@ -63,11 +64,7 @@ const Leaderboard = () => {
     <Layout>
       <div className="mx-auto max-w-3xl">
         <PageHeader eyebrow="Leaderboard" icon={Trophy} title="Brightest on Lune" description="The most active members, by Moon points. Post, reply, get likes and invite friends to climb." />
-        <div className="mb-5 flex rounded-full border border-white/10 p-0.5 text-sm" role="tablist">
-          {PERIODS.map(([value, label]) => (
-            <button key={value} role="tab" aria-selected={period === value} onClick={() => setPeriod(value)} className={cn('flex-1 rounded-full px-4 py-1.5 transition-colors', period === value ? 'bg-lune-500/25 text-white' : 'text-white/50 hover:text-white')}>{label}</button>
-          ))}
-        </div>
+        <Segmented label="Period" value={period} options={PERIODS} onChange={(next: Period) => setPeriod(next)} className="mb-5" />
 
         {board?.me && user && (
           <div className="mb-5 flex items-center justify-between rounded-2xl border border-lune-400/25 bg-lune-500/10 px-4 py-3 text-sm">

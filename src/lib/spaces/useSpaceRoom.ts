@@ -77,7 +77,6 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
   const [audioBlocked, setAudioBlocked] = useState(false);
 
   const [info, setInfo] = useState<SpaceInfo | null>(null);
-  const [extras, setExtras] = useState(false);
   const [offline, setOffline] = useState(false);
   const [invited, setInvited] = useState(false);
   const [chat, setChat] = useState<ChatLine[]>([]);
@@ -422,7 +421,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
       };
       transport = createSpaceTransport<SpaceMember, SpaceInfo>(spaceId, {
         lobby: host ? lobbyMeta : undefined,
-        onRoom: (next, on) => { setExtras(on); if (next?.title) { setInfo({ ...next, chat: next.chat !== false, requests: next.requests !== false }); setRoomTitle(next.title); describe(next.title); } },
+        onRoom: next => { if (next?.title) { setInfo({ ...next, chat: next.chat !== false, requests: next.requests !== false }); setRoomTitle(next.title); describe(next.title); } },
         onOffline: setOffline,
         onMembers: onSync,
         onMessage,
@@ -440,7 +439,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
   }, [spaceId, meId, host, enabled]);
 
   return {
-    members, status, error, role, muted, hand, speaking, roomTitle, audioBlocked, info, extras, offline, invited, chat, reactions, endedAt,
+    members, status, error, role, muted, hand, speaking, roomTitle, audioBlocked, info, offline, invited, chat, reactions, endedAt,
     toggleMute: useCallback(() => controls.current?.toggleMute(), []),
     raiseHand: useCallback(() => controls.current?.raiseHand(), []),
     promote: useCallback((id: string) => controls.current?.control('promote', id), []),
