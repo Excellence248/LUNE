@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { HeaderSkeleton, PostListSkeleton } from '@/components/lune/Skeletons';
 import { Link, useParams } from 'react-router-dom';
-import { Ban, Flag, ImageIcon, LayoutGrid, Loader2, MessageCircle, MoreHorizontal, Repeat2, UserMinus, UserPlus, UserX } from 'lucide-react';
+import { Ban, Flag, ImageIcon, LayoutGrid, Loader2, MessageCircle, Newspaper, MoreHorizontal, Repeat2, UserMinus, UserPlus, UserX } from 'lucide-react';
 import Layout from '@/components/lune/Layout';
 import ProfileHero from '@/components/lune/ProfileHero';
 import FollowList, { type FollowKind } from '@/components/lune/FollowList';
@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ReportDialog from '@/components/lune/ReportDialog';
 import ConfirmDialog, { type Confirm } from '@/components/lune/ConfirmDialog';
+import ArticleList from '@/components/articles/ArticleList';
+import { useBadge } from '@/context/BadgesContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSocial, type PublicProfile } from '@/context/SocialContext';
 import { useWallet } from '@/context/WalletContext';
@@ -21,6 +23,7 @@ import { displayNameOf } from '@/lib/names';
 
 const PublicProfileView = ({ username }: { username: string }) => {
   const { user: currentUser } = useWallet();
+  const tick = useBadge(username);
   const { posts, isFollowing, followUser, unfollowUser, getProfileByUsername, followingLoading, followingError, refreshFollowing, refreshFeed, isBlocked, blockUser, unblockUser } = useSocial();
   const [reporting, setReporting] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -182,13 +185,15 @@ const PublicProfileView = ({ username }: { username: string }) => {
           <div className="border-b border-white/10 px-5 pt-5">
             <TabsList className="h-auto max-w-full justify-start gap-4 overflow-x-auto rounded-none bg-transparent p-0 sm:gap-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <TabsTrigger value="posts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><LayoutGrid size={15} className="mr-1.5" aria-hidden />Posts</TabsTrigger>
-              <TabsTrigger value="replies" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><MessageCircle size={15} className="mr-1.5" aria-hidden />Replies</TabsTrigger>
+              {tick && <TabsTrigger value="articles" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><Newspaper size={15} className="mr-1.5" aria-hidden />Articles</TabsTrigger>}
+                  <TabsTrigger value="replies" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><MessageCircle size={15} className="mr-1.5" aria-hidden />Replies</TabsTrigger>
               <TabsTrigger value="media" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><ImageIcon size={15} className="mr-1.5" aria-hidden />Media</TabsTrigger>
               <TabsTrigger value="reposts" className="rounded-none border-b-2 border-transparent px-1 pb-3 pt-0 text-white/45 data-[state=active]:border-lune-400 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none"><Repeat2 size={15} className="mr-1.5" aria-hidden />Reposts</TabsTrigger>
             </TabsList>
           </div>
           <TabsContent value="posts" className="mt-0"><ProfileActivity key={`${profile.id}-posts-${plan?.subscribed ?? 'no'}`} user={activityUser} kind="posts" personal={false} /></TabsContent>
-          <TabsContent value="replies" className="mt-0"><ProfileActivity key={`${profile.id}-replies`} user={activityUser} kind="replies" personal={false} /></TabsContent>
+          {tick && <TabsContent value="articles" className="mt-0 p-4"><ArticleList feed="latest" author={profile.username} empty={<EmptyState icon={Newspaper} title="No articles yet">Published articles show up here.</EmptyState>} /></TabsContent>}
+              <TabsContent value="replies" className="mt-0"><ProfileActivity key={`${profile.id}-replies`} user={activityUser} kind="replies" personal={false} /></TabsContent>
           <TabsContent value="media" className="mt-0"><ProfileActivity key={`${profile.id}-media`} user={activityUser} kind="media" personal={false} /></TabsContent>
           <TabsContent value="reposts" className="mt-0"><ProfileActivity key={`${profile.id}-reposts`} user={activityUser} kind="reposts" personal={false} /></TabsContent>
         </Tabs>

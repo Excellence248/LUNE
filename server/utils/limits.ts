@@ -43,6 +43,8 @@ export const LIMITS = {
   delete: [120, 600],
   accountDelete: [5, 3600],
   search: [300, 600],
+  articleSave: [400, 3600],
+  articlePublish: [10, 3600],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** The caller's IP as Vercel reports it; "local" in development. */

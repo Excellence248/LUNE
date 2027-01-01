@@ -3,18 +3,19 @@ import { HTTPError, readBody } from 'nitro/h3';
 import { requirePermission } from '../../utils/auth';
 import { sql } from '../../utils/db';
 import { rateLimit } from '../../utils/limits';
+import { articlesReady } from '../../utils/articles';
 import { reportsExtended } from '../../utils/reports';
 
 const REASONS = ['spam', 'harassment', 'hate', 'violence', 'sexual', 'scam', 'impersonation', 'other'];
 const PLAIN = ['post', 'reply', 'profile'];
-const EXTRA = ['story', 'message', 'group_message'];
+const EXTRA = ['story', 'message', 'group_message', 'article'];
 interface Body { target_type?: unknown; target_id?: unknown; reason?: unknown; details?: unknown }
 interface Found { owner: string; snapshot?: string; picture?: boolean; media?: string | null }
 
-// Body: { target_type: 'post' | 'reply' | 'profile' | 'story' | 'message' | 'group_message', target_id, reason, details? }.
+// Body: { target_type: 'post' | 'reply' | 'profile' | 'story' | 'message' | 'group_message' | 'article', target_id, reason, details? }.
 // Admins see it in the panel. You can only report a story you can see, and a message in a conversation or group
-// you are in. A story or message report keeps a copy of what was reported, because stories expire and senders
-// can delete messages. Admins only ever see that one item, never the rest of the conversation.
+// you are in. A story, message or article report keeps a copy of what was reported, because stories expire and the
+// others can be deleted or changed. Admins only ever see that one item, never the rest of the conversation.
 export default defineHandler(async (event) => {
   const me = await requirePermission(event, 'report.create');
   await rateLimit('report', me.id);
@@ -27,6 +28,8 @@ export default defineHandler(async (event) => {
   if (details.length > 1000) throw new HTTPError('Keep the details under 1,000 characters.', { status: 400 });
   const extra = EXTRA.includes(type);
   if (extra && !(await reportsExtended())) throw new HTTPError('Reporting this isn’t available yet. Please try again soon.', { status: 503 });
+
+  if (type === 'article' && !(await articlesReady())) throw new HTTPError('Reporting this isn’t available yet. Please try again soon.', { status: 503 });
 
   let found: Found | undefined;
   if (type === 'post') {
@@ -43,6 +46,11 @@ export default defineHandler(async (event) => {
       select s.user_id as owner, s.content as snapshot, s.media_url as media from public.stories s
       where s.id = ${id} and s.expires_at > now()
         and exists (select 1 from public.follows f where f.follower_id = ${me.id} and f.following_id = s.user_id)`;
+    found = row as Found | undefined;
+  } else if (type === 'article') {
+    const [row] = await sql`
+      select a.user_id as owner, a.title || E'\n\n' || a.body as snapshot, a.cover_url as media from public.articles a
+      where a.id = ${id} and a.published_at is not null and a.removed_at is null`;
     found = row as Found | undefined;
   } else if (type === 'message') {
     const [row] = await sql`

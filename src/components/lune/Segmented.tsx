@@ -29,7 +29,7 @@ const Segmented = <T extends string>({ label, value, options, onChange, classNam
         return (
           <button key={option} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} onClick={() => onChange(option)}
             className={cn('relative flex-1 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors', active ? 'text-white' : 'text-white/60 hover:text-white')}>
-            {active && <motion.span layoutId={`${id}-thumb`} aria-hidden className="glass-thumb absolute inset-0 rounded-full" transition={still ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.45 }} />}
+            {active && <motion.span layoutId={`${id}-thumb`} layoutDependency={value} aria-hidden className="glass-thumb absolute inset-0 rounded-full" transition={still ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.45 }} />}
             <span className="relative">{text}</span>
           </button>
         );

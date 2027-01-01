@@ -669,8 +669,9 @@ body {
 }
 
 /* Route enter */
+/* "backwards", not "both": a leftover blur(0) filter on the page stops the glass inside it from blurring anything. */
 .lune-page-enter {
-  animation: lune-page-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: lune-page-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* A quick pop when something is liked or saved (the class is added as it turns on, so it plays once). */
@@ -897,7 +898,7 @@ html.light[data-custom-bg] .lune-space { opacity: 1; }
   .lune-shooting-star, .lune-grain { display: none; }
   .lune-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
   /* Page switches: a short fade and lift, without blurring the whole page on every frame. */
-  .lune-page-enter { animation: lune-page-in-touch 0.25s ease-out both; }
+  .lune-page-enter { animation: lune-page-in-touch 0.25s ease-out backwards; }
 }
 @keyframes lune-page-in-touch {
   from { opacity: 0; transform: translateY(8px); }

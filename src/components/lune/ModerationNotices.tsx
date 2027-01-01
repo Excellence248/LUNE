@@ -10,13 +10,13 @@ import { api } from '@/lib/api';
 import { showError, showSuccess } from '@/utils/toast';
 
 export interface Notice {
-  id: string; action: 'remove_post' | 'remove_reply' | 'remove_story' | 'remove_message' | 'suspend'; reason: string; created_at: string; content: string;
+  id: string; action: 'remove_post' | 'remove_reply' | 'remove_story' | 'remove_message' | 'remove_article' | 'suspend'; reason: string; created_at: string; content: string;
   can_appeal: boolean; appeal_status: 'open' | 'overturned' | 'upheld' | null; decision_note: string | null; outcome: string | null; appealed_at: string | null;
 }
 
 const WHAT: Record<Notice['action'], string> = {
   remove_post: 'A post of yours was removed', remove_reply: 'A reply of yours was removed', remove_story: 'A story of yours was removed',
-  remove_message: 'A message of yours was removed', suspend: 'Your account was suspended',
+  remove_message: 'A message of yours was removed', remove_article: 'An article of yours was taken down', suspend: 'Your account was suspended',
 };
 
 /** What admins did to you, from the last 60 days. */

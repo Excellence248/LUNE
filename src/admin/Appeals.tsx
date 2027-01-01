@@ -11,7 +11,7 @@ interface Appeal {
   member_username: string; action: string; original_reason: string; decided_on: string; content: string; image_url: string | null; admin_username: string | null;
 }
 
-const WHAT: Record<string, string> = { remove_post: 'a post', remove_reply: 'a reply', remove_story: 'a story', remove_message: 'a chat message', suspend: 'a suspension' };
+const WHAT: Record<string, string> = { remove_post: 'a post', remove_reply: 'a reply', remove_story: 'a story', remove_message: 'a chat message', remove_article: 'an article', suspend: 'a suspension' };
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** The decision dialog: uphold or overturn, with the note the member will see. */

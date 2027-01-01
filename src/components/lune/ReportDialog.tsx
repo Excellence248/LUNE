@@ -18,7 +18,7 @@ const REASONS: { value: string; label: string }[] = [
   { value: 'other', label: 'Something else' },
 ];
 
-const NOUNS: Record<ReportTarget['type'], string> = { post: 'post', reply: 'reply', profile: 'account', story: 'story', message: 'message', group_message: 'message' };
+const NOUNS: Record<ReportTarget['type'], string> = { post: 'post', reply: 'reply', profile: 'account', story: 'story', message: 'message', group_message: 'message', article: 'article' };
 
 /** Sends a report to the Lune admins. Reporting is private: the reported member is not told who reported them. */
 const ReportDialog = ({ target, onClose }: { target: ReportTarget; onClose: () => void }) => {

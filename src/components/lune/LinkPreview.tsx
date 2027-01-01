@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ExternalLink, Newspaper } from 'lucide-react';
+import { articleIdIn, plainExcerpt, readingMinutes, type Article } from '@/lib/article';
+import { displayNameOf } from '@/lib/names';
 
 export interface Preview { url: string; title: string; description: string | null; image: string | null; site: string }
 
@@ -16,12 +19,20 @@ export const shortLink = (url: string) => {
   } catch { return url; }
 };
 
+// One of Lune's own articles: read from our own API, so the card is right at once and never fetched through the web.
+const loadArticle = (url: string, id: string): Promise<Preview | null> =>
+  fetch(`/api/articles/${id}`, { credentials: 'same-origin' })
+    .then(response => (response.ok ? (response.json() as Promise<Article>) : null))
+    .then(article => article && { url, title: article.title, description: article.subtitle || plainExcerpt(article.body), image: article.cover_url, site: `Article by ${displayNameOf(article.author)} · ${readingMinutes(article.words)} min read` })
+    .catch(() => null);
+
 // One request per link per visit, shared by every card that shows it.
 const cache = new Map<string, Promise<Preview | null>>();
 const load = (url: string) => {
   let pending = cache.get(url);
   if (!pending) {
-    pending = fetch(`/api/link-preview?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' })
+    const article = articleIdIn(url);
+    pending = article ? loadArticle(url, article) : fetch(`/api/link-preview?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' })
       .then(response => (response.ok ? response.json() : null))
       .then((data: { preview?: Preview | null } | null) => data?.preview ?? null)
       .catch(() => null);
@@ -43,20 +54,24 @@ const LinkPreview = ({ url }: { url: string }) => {
   }, [url]);
   if (!preview) return null;
   const image = preview.image && !brokenImage ? preview.image : null;
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={event => event.stopPropagation()}
-      className="mt-3 block overflow-hidden rounded-2xl border border-white/10 transition-colors hover:border-lune-400/40 hover:bg-white/[0.02]">
+  const article = articleIdIn(url);
+  const look = 'mt-3 block overflow-hidden rounded-2xl border border-white/10 transition-colors hover:border-lune-400/40 hover:bg-white/[0.02]';
+  const card = (
+    <>
       {image && (
         <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBrokenImage(true)}
           className="aspect-[1.91/1] w-full border-b border-white/10 bg-black/30 object-cover" />
       )}
       <div className="space-y-0.5 px-3.5 py-2.5">
-        <p className="flex items-center gap-1 text-xs text-white/40"><ExternalLink size={11} />{preview.site}</p>
+        <p className="flex items-center gap-1 text-xs text-white/40">{article ? <Newspaper size={11} /> : <ExternalLink size={11} />}{preview.site}</p>
         <p className="line-clamp-2 text-sm font-semibold text-white/90">{preview.title}</p>
         {preview.description && <p className="line-clamp-2 text-xs text-white/50">{preview.description}</p>}
       </div>
-    </a>
+    </>
   );
+  return article
+    ? <Link to={`/articles/${article}`} onClick={event => event.stopPropagation()} className={look}>{card}</Link>
+    : <a href={url} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={event => event.stopPropagation()} className={look}>{card}</a>;
 };
 
 export default LinkPreview;

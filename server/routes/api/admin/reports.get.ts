@@ -3,6 +3,7 @@ import { getQuery } from 'nitro/h3';
 import { requirePermission } from '../../../utils/auth';
 import { PAGE_SIZE, listParams, paged } from '../../../utils/admin';
 import { sql } from '../../../utils/db';
+import { articlesReady } from '../../../utils/articles';
 import { reportsExtended } from '../../../utils/reports';
 
 // Reports, newest first (?status=open|resolved|dismissed, default open), with what was reported.
@@ -52,5 +53,11 @@ export default defineHandler(async (event) => {
     where r.status = ${status}
     order by r.created_at desc, r.id desc
     limit ${PAGE_SIZE + 1} offset ${offset}`;
+  // Articles live in a newer table, so they are looked up on their own: the list still works before its migration.
+  const articles = rows.filter(row => row.target_type === 'article').map(row => row.target_id as string);
+  if (articles.length && (await articlesReady())) {
+    const up = new Set((await sql`select id from public.articles where id = any(${articles}::uuid[]) and published_at is not null and removed_at is null`).map(row => row.id));
+    for (const row of rows) if (row.target_type === 'article') row.removed = !up.has(row.target_id);
+  }
   return paged(rows);
 });

@@ -30,6 +30,7 @@ import {
   BadgeCheck,
   Bookmark,
   Clapperboard,
+  Newspaper,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Link, useLocation } from 'react-router-dom';
@@ -48,6 +49,7 @@ export const navSections = [
       { icon: MessageCircle, label: 'Messages', path: '/messages' },
       { icon: Users, label: 'Communities', path: '/communities' },
       { icon: Bookmark, label: 'Saved', path: '/bookmarks' },
+      { icon: Newspaper, label: 'Articles', path: '/articles' },
       { icon: Clapperboard, label: 'Watch', path: '/watch' },
       { icon: Radio, label: 'Spaces', path: '/spaces' },
       { icon: BadgeCheck, label: 'Premium', path: '/premium' },
@@ -163,7 +165,7 @@ export const SidebarContent = ({ onClose }: { onClose?: () => void }) => {
             </p>
             <div className="space-y-0.5">
               {section.items.map(item => (
-                <NavLink key={item.path} {...item} active={location.pathname === item.path || (item.path === '/messages' && location.pathname.startsWith('/messages/'))} badge={item.path === '/messages' ? unreadMessages : undefined} onClick={onClose} />
+                <NavLink key={item.path} {...item} active={location.pathname === item.path || (['/messages', '/articles'].includes(item.path) && location.pathname.startsWith(`${item.path}/`))} badge={item.path === '/messages' ? unreadMessages : undefined} onClick={onClose} />
               ))}
             </div>
           </div>

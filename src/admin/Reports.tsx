@@ -14,10 +14,10 @@ type Pending =
   | { kind: 'review'; report: AdminReport; outcome: 'resolved' | 'dismissed' };
 
 // What each kind of report is about, in words.
-const NOUN: Record<AdminReport['target_type'], string> = { post: 'post', reply: 'reply', profile: 'account', story: 'story', message: 'chat message', group_message: 'group message' };
+const NOUN: Record<AdminReport['target_type'], string> = { post: 'post', reply: 'reply', profile: 'account', story: 'story', message: 'chat message', group_message: 'group message', article: 'article' };
 // Stories expire and messages can be deleted by their sender, so these keep a copy of what was reported.
-const KEEPS_COPY: AdminReport['target_type'][] = ['story', 'message', 'group_message'];
-const ARTICLE: Record<AdminReport['target_type'], string> = { post: 'Post', reply: 'Reply', profile: 'Account', story: 'Story', message: 'Chat message', group_message: 'Group message' };
+const KEEPS_COPY: AdminReport['target_type'][] = ['story', 'message', 'group_message', 'article'];
+const ARTICLE: Record<AdminReport['target_type'], string> = { post: 'Post', reply: 'Reply', profile: 'Account', story: 'Story', message: 'Chat message', group_message: 'Group message', article: 'Article' };
 
 const REASONS: Record<string, string> = {
   spam: 'Spam', scam: 'Scam or fraud', harassment: 'Harassment', hate: 'Hate speech', violence: 'Violence or threats',
@@ -34,7 +34,7 @@ const Reports = ({ can }: { can: (permission: string) => boolean }) => {
     if (action.kind === 'remove') {
       const kind = report.target_type;
       if (kind === 'message' || kind === 'group_message') await api(`/api/admin/chat-messages/${report.target_id}/remove`, { method: 'POST', body: { reason, kind } });
-      else await api(`/api/admin/${kind === 'post' ? 'posts' : kind === 'story' ? 'stories' : 'replies'}/${report.target_id}/remove`, { method: 'POST', body: { reason } });
+      else await api(`/api/admin/${kind === 'post' ? 'posts' : kind === 'story' ? 'stories' : kind === 'article' ? 'articles' : 'replies'}/${report.target_id}/remove`, { method: 'POST', body: { reason } });
       showSuccess(`The ${NOUN[kind]} was removed and its reports closed`);
     } else if (action.kind === 'suspend') {
       await api(`/api/admin/members/${report.target_profile_id}/suspend`, { method: 'POST', body: { reason, until } });
@@ -78,6 +78,7 @@ const Reports = ({ can }: { can: (permission: string) => boolean }) => {
                         {report.content || <span className="italic text-muted-foreground">No text.</span>}
                         {report.image_url && <a href={report.image_url} target="_blank" rel="noreferrer" className="mt-1 block text-lune-300 underline">View attached image</a>}
                       </p>
+                      {report.target_type === 'article' && !report.removed && <a href={`/articles/${report.target_id}`} target="_blank" rel="noreferrer" className="text-sm text-lune-300 underline">Read the whole article</a>}
                       {report.chat_picture && (
                         <a href={`/api/admin/reports/${report.id}/picture`} target="_blank" rel="noreferrer" className="inline-block">
                           <img src={`/api/admin/reports/${report.id}/picture`} alt="Picture in the reported message" loading="lazy" className="max-h-48 rounded-xl border border-border" onError={event => { event.currentTarget.style.display = 'none'; }} />

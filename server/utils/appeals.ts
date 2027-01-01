@@ -10,5 +10,5 @@ export const appealsReady = async () => {
 };
 
 /** The admin actions a member may appeal, and how long they have. */
-export const APPEALABLE = ['remove_post', 'remove_reply', 'remove_story', 'remove_message', 'suspend'] as const;
+export const APPEALABLE = ['remove_post', 'remove_reply', 'remove_story', 'remove_message', 'remove_article', 'suspend'] as const;
 export const APPEAL_DAYS = 30;
