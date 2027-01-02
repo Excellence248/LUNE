@@ -91,7 +91,7 @@ export const PeopleSheet = ({ room, canModerate, onPerson, onClose }: { room: Sp
           <SheetDescription className="sr-only">Everyone in this space</SheetDescription>
           {room.members.length > 8 && (
             <div className="relative mt-4"><Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
-              <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="Find someone" aria-label="Find someone" className="h-11 rounded-full pl-10" /></div>
+              <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="Find someone" aria-label="Find someone" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11 rounded-full pl-10" /></div>
           )}
         </div>
         <div className="custom-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 pb-5">

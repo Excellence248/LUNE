@@ -92,7 +92,7 @@ const ShareToChat = ({ postId, onClose, title = 'Send in a chat', text: prefix =
         <DialogDescription>Choose up to {MAX} people.</DialogDescription>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" aria-hidden />
-          <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search people" aria-label="Search people" maxLength={64} className="h-10 rounded-full pl-9" />
+          <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search people" aria-label="Search people" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={64} className="h-10 rounded-full pl-9" />
         </div>
         <ul aria-label={term ? 'People' : 'Recent chats'} className="max-h-72 space-y-0.5 overflow-y-auto">
           {!term && recent === null && <li className="flex items-center gap-2 px-2 py-3 text-sm text-white/50"><Loader2 className="h-4 w-4 animate-spin" />Loading chats…</li>}

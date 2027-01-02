@@ -74,26 +74,26 @@ const CreateDialog = ({ open, onClose }: { open: boolean; onClose: () => void })
           <DialogTitle>Create a community</DialogTitle>
           <DialogDescription>A place for people who share an interest. You’ll be the owner and can remove posts and members.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="min-w-0 space-y-4">
           <div className="flex items-center gap-3">
             <button type="button" onClick={() => fileRef.current?.click()} aria-label="Choose a community picture" className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-white/20 text-white/50 hover:border-lune-400/50">
               {previewUrl ? <img src={previewUrl} alt="" className="h-full w-full object-cover" /> : <ImagePlus size={20} />}
             </button>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={event => { setPicture(event.target.files?.[0] ?? null); event.target.value = ''; }} />
-            <label className="block flex-1 text-xs text-white/50">Name
-              <input value={name} maxLength={60} required onChange={event => { setName(event.target.value); if (!slugTouched) setSlug(slugFromName(event.target.value)); }} placeholder="Solana Builders" className="lune-input mt-1 w-full text-[16px]" />
+            <label className="block min-w-0 flex-1 text-xs text-white/50">Name
+              <input value={name} maxLength={60} required onChange={event => { setName(event.target.value); if (!slugTouched) setSlug(slugFromName(event.target.value)); }} placeholder="Solana Builders" className="lune-input mt-1 h-11 px-3.5 text-[16px]" />
             </label>
           </div>
           <label className="block text-xs text-white/50">Web address
             <div className="mt-1 flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 text-sm text-white/40"><span>/communities/</span>
-              <input value={slug} maxLength={40} required onChange={event => { setSlugTouched(true); setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')); }} placeholder="solana-builders" className="min-w-0 flex-1 bg-transparent py-2 text-[16px] text-white outline-none" />
+              <input value={slug} autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={40} required onChange={event => { setSlugTouched(true); setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')); }} placeholder="solana-builders" className="min-w-0 flex-1 bg-transparent py-2 text-[16px] text-white outline-none" />
             </div>
           </label>
           <label className="block text-xs text-white/50">What is it about?
-            <textarea value={description} maxLength={500} rows={3} onChange={event => setDescription(event.target.value)} placeholder="Share what members can expect here." className="lune-input mt-1 w-full resize-none text-[16px]" />
+            <textarea value={description} maxLength={500} rows={3} onChange={event => setDescription(event.target.value)} placeholder="Share what members can expect here." className="lune-input mt-1 resize-none px-3.5 py-2.5 text-[16px]" />
           </label>
           <label className="block text-xs text-white/50">Rules (optional)
-            <textarea value={rules} maxLength={1000} rows={3} onChange={event => setRules(event.target.value)} placeholder="Be kind. No spam." className="lune-input mt-1 w-full resize-none text-[16px]" />
+            <textarea value={rules} maxLength={1000} rows={3} onChange={event => setRules(event.target.value)} placeholder="Be kind. No spam." className="lune-input mt-1 resize-none px-3.5 py-2.5 text-[16px]" />
           </label>
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           <div className="flex justify-end gap-2">

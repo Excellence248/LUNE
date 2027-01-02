@@ -153,7 +153,7 @@ const ProfileEditor = () => {
             </div>
             <div className="space-y-2">
               <Label htmlFor="profile-username">Username</Label>
-              <Input id="profile-username" value={draft.username} onChange={event => setDraft(previous => ({ ...previous, username: event.target.value }))} required minLength={3} maxLength={64} pattern="[A-Za-z0-9_]{3,64}" aria-describedby="username-help" autoComplete="username" className="h-12 border-white/10 glass-soft" />
+              <Input id="profile-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={draft.username} onChange={event => setDraft(previous => ({ ...previous, username: event.target.value }))} required minLength={3} maxLength={64} pattern="[A-Za-z0-9_]{3,64}" aria-describedby="username-help" autoComplete="username" className="h-12 border-white/10 glass-soft" />
               <p id="username-help" className="text-xs text-white/40">Your @handle: 3–64 letters, numbers, or underscores. Must be unique.</p>
             </div>
             <div className="space-y-2">

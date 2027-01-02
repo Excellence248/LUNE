@@ -233,7 +233,7 @@ const ConversationList = ({ conversations, groups, groupsAvailable, loading, err
         </div>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" aria-hidden="true" />
-          <Input value={query} onChange={event => setQuery(event.target.value)} maxLength={64} aria-label="Find someone to message" placeholder="Search people" className="tg-pill h-11 rounded-full pl-10 text-[15px] text-white placeholder:text-white/40" />
+          <Input value={query} onChange={event => setQuery(event.target.value)} maxLength={64} aria-label="Find someone to message" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Search people" className="tg-pill h-11 rounded-full pl-10 text-[15px] text-white placeholder:text-white/40" />
         </div>
         {!term && (
           <div role="tablist" aria-label="Filter conversations" className="mt-3 flex gap-1.5">
@@ -715,9 +715,10 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
     return () => cancelAnimationFrame(frame);
   }, [draft]);
 
+  // The box stays on while a message is on its way: switching it off would close the phone's keyboard every time.
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
-    const content = draft.trim();
+    const typed = draft, content = draft.trim();
     if ((!content && !picture) || sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
@@ -737,9 +738,9 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
       } else {
         onSent(await api<ThreadMessage>(`${group ? '/api/groups' : '/api/messages'}/${peerId}`, { method: 'POST', body: { content, ...(replyId ? { reply_to: replyId } : {}) } }));
       }
-      setDraft('');
+      // Keeps what you started typing meanwhile.
+      setDraft(now => (now.startsWith(typed) ? now.slice(typed.length).trimStart() : now === typed ? '' : now));
       onCancelReply();
-      box.current?.focus();
     } catch (cause) {
       setSendError(cause instanceof Error ? cause.message : 'Your message could not be sent. Please try again.');
     } finally {
@@ -799,7 +800,7 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
   const problem = sendError || recorder.error;
 
   return (
-    <form onSubmit={send} className="relative px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
+    <form onSubmit={send} data-keep-keyboard className="kb-tight relative px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
       {problem && <p role="alert" className="mb-2 rounded-2xl border border-red-400/25 bg-red-500/20 px-3.5 py-2 text-sm text-red-100 backdrop-blur">{problem}</p>}
       {editing && (
         <div className="tg-pill mb-2 flex items-center gap-3 rounded-2xl py-2 pl-3 pr-2">
@@ -853,7 +854,7 @@ const Composer = memo(({ peerId, myId, name, features, replyTo, onCancelReply, o
             {/* 16px: smaller text makes iPhones zoom the whole page when the box is tapped. */}
             <textarea
               ref={box} value={draft} onChange={event => { setDraft(event.target.value); if (!editing) signalTyping(!!event.target.value.trim()); }} onKeyDown={onKeyDown}
-              maxLength={MAX_LENGTH} rows={1} disabled={sending} enterKeyHint="send" autoComplete="off" autoCorrect="on" autoCapitalize="sentences" spellCheck
+              maxLength={MAX_LENGTH} rows={1} enterKeyHint="send" autoComplete="off" autoCorrect="on" autoCapitalize="sentences" spellCheck
               aria-label={editing ? 'Edit your message' : `Message ${name}`} placeholder={editing ? 'Edit your message' : replyTo ? 'Write your reply' : 'Message'}
               className="max-h-[132px] min-h-[2.25rem] w-full resize-none bg-transparent py-[9px] text-[16px] leading-snug text-white outline-none placeholder:text-white/45 disabled:opacity-60"
             />

@@ -7,8 +7,10 @@ import "./lib/glass";
 import { registerServiceWorker } from "./hooks/usePush";
 import { rememberReferral } from "./hooks/useReferral";
 import { watchErrors } from "./lib/errorReports";
+import { watchKeyboard } from "./lib/keyboard";
 
 watchErrors();
+watchKeyboard();
 
 registerServiceWorker();
 rememberReferral();

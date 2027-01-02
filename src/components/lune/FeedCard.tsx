@@ -438,7 +438,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false, onLess }: Fee
           {editing && (
             <div className="mt-2 space-y-2">
               <textarea value={draftText} maxLength={2000} rows={3} autoFocus aria-label="Edit your post" onChange={event => setDraftText(event.target.value)}
-                className="lune-input w-full resize-none text-[16px] leading-relaxed" />
+                className="lune-input w-full resize-none px-3.5 py-2.5 text-[16px] leading-relaxed" />
               <div className="flex items-center justify-end gap-2">
                 <span className="mr-auto text-xs text-white/35">You can edit for 15 minutes after posting.</span>
                 <button type="button" onClick={() => setEditing(false)} disabled={pending} className="rounded-full px-3 py-1.5 text-sm text-white/60 hover:text-white">Cancel</button>
@@ -474,6 +474,7 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false, onLess }: Fee
               icon={MessageCircle}
               tone="lune"
               label="Replies"
+              data-key="reply"
               count={replyCount}
               active={showComments}
               onClick={() => setShowComments(!showComments)}
@@ -643,6 +644,8 @@ const FeedCard = ({ post: sourcePost, initialCommentsOpen = false, onLess }: Fee
                     disabled={pending}
                     maxLength={1000}
                     aria-label="Write a public reply"
+                    enterKeyHint="send"
+                    autoComplete="off"
                     onChange={e => { setCommentInput(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); }}
                     onSelect={e => setCaret(e.currentTarget.selectionStart ?? 0)}
                     placeholder={replyTarget ? `Reply to @${replyTarget.profiles?.username ?? 'them'}` : 'Post your public reply'}

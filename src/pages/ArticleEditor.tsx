@@ -292,10 +292,10 @@ const Editor = ({ start, articleId, published, price: startPrice }: { start: Dra
         <button type="button" disabled={publishing || !!uploading || (published && (!dirty || !priceOk(price)))} onClick={published ? () => void goLive() : askPublish} className="lune-btn h-11 shrink-0 text-sm">{publishing && <Loader2 size={16} className="animate-spin" />}{published ? 'Update' : 'Publish'}</button>
       </div>
 
-      <div className="edge-top sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 -mx-4 space-y-2 px-4 py-2 md:mx-0 md:px-0 lg:top-[72px]">
+      <div className="kb-dock-parent edge-top sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 -mx-4 space-y-2 px-4 py-2 md:mx-0 md:px-0 lg:top-[72px]">
         <Segmented label="Editor view" value={view} onChange={(next: 'write' | 'preview') => setView(next)} options={[['write', 'Write'], ['preview', 'Preview']] as ['write' | 'preview', string][]} className="sm:max-w-xs" />
         {view === 'write' && (
-          <div role="toolbar" aria-label="Formatting" className="glass flex h-12 items-center gap-0.5 overflow-x-auto rounded-full px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div role="toolbar" aria-label="Formatting" data-keep-keyboard className="kb-dock glass flex h-12 items-center gap-0.5 overflow-x-auto rounded-full px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button type="button" aria-label="Add a picture" title="Add a picture" disabled={!!uploading} onClick={() => pick('picture')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lune-300 hover:bg-white/10 disabled:opacity-50">{uploading === 'picture' ? <Loader2 size={18} className="animate-spin" /> : <ImageIcon size={18} />}</button>
             {tools.map(([label, Icon, run]) => (
               // Keeps the text box focused (and a phone's keyboard open) while you tap a tool.

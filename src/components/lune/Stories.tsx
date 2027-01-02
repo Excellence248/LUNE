@@ -153,7 +153,7 @@ const StoryViewer = ({ groups, start, myId, onClose, onSeen, onDeleted }: {
   };
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`${displayNameOf(group.user)}’s story`} className="lune-dark fixed inset-0 z-[200] flex items-center justify-center bg-black">
+    <div role="dialog" aria-modal="true" aria-label={`${displayNameOf(group.user)}’s story`} className="kb-fit lune-dark fixed inset-0 z-[200] flex items-center justify-center bg-black">
       <div className="relative flex h-full w-full max-w-md flex-col overflow-hidden sm:h-[92vh] sm:rounded-2xl">
         {/* The story itself */}
         {story.media_url ? (
@@ -207,14 +207,14 @@ const StoryViewer = ({ groups, start, myId, onClose, onSeen, onDeleted }: {
         {reporting && <ReportDialog target={reporting} onClose={() => setReporting(null)} />}
 
         {/* Bottom: who watched (yours) or a reply that goes to their messages (theirs) */}
-        <div className="relative z-20 mt-auto bg-gradient-to-t from-black/70 to-transparent px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-8">
+        <div className="relative z-20 mt-auto bg-gradient-to-t from-black/70 to-transparent kb-tight px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-8">
           {mine ? (
             <button type="button" onClick={() => void showViewers()} className="mx-auto flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-medium text-white backdrop-blur hover:bg-white/25">
               <Eye size={16} />{story.view_count ?? 0} {story.view_count === 1 ? 'view' : 'views'}
             </button>
           ) : (
             <form onSubmit={event => { event.preventDefault(); void sendReply(); }} className="flex items-center gap-2">
-              <input value={reply} onChange={event => setReply(event.target.value)} maxLength={1000} placeholder={`Reply to ${displayNameOf(group.user)}…`} aria-label="Reply to this story"
+              <input value={reply} onChange={event => setReply(event.target.value)} maxLength={1000} placeholder={`Reply to ${displayNameOf(group.user)}…`} aria-label="Reply to this story" enterKeyHint="send" autoComplete="off"
                 className="h-11 min-w-0 flex-1 rounded-full border border-white/30 bg-black/30 px-4 text-[16px] text-white outline-none placeholder:text-white/60 focus:border-white/60" />
               {reply.trim() && <button type="submit" disabled={sending} aria-label="Send reply" className="flex h-11 w-11 items-center justify-center rounded-full bg-lune-500 text-snow disabled:opacity-60">{sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <SendHorizontal size={19} />}</button>}
             </form>
@@ -293,7 +293,7 @@ const StoryComposer = ({ onClose, onPosted }: { onClose: () => void; onPosted: (
             <button type="button" onClick={() => input.current?.click()} className="absolute right-2 top-2 rounded-full bg-black/60 px-3 py-1 text-xs text-white">Change</button>
           </div>
         ) : (
-          <div className={cn('flex aspect-[4/5] items-center justify-center rounded-2xl bg-gradient-to-br p-5', BACKGROUNDS[background])}>
+          <div className={cn('kb-short flex aspect-[4/5] items-center justify-center rounded-2xl bg-gradient-to-br p-5', BACKGROUNDS[background])}>
             <textarea value={text} onChange={event => setText(event.target.value)} maxLength={700} autoFocus placeholder="Type a status" aria-label="Story text"
               className="h-full w-full resize-none bg-transparent text-center font-display text-xl font-semibold leading-snug text-white outline-none placeholder:text-white/60 [align-content:center]" />
           </div>

@@ -34,7 +34,7 @@ const SpaceMiniPlayer = () => {
   const open = () => navigate(`/spaces/${active.id}`);
 
   return (
-    <div className="fixed inset-x-3 bottom-[5.5rem] z-[55] flex justify-center lg:inset-x-auto lg:bottom-6 lg:right-6">
+    <div className="kb-hide fixed inset-x-3 bottom-[5.5rem] z-[55] flex justify-center lg:inset-x-auto lg:bottom-6 lg:right-6">
       <div role="region" aria-label="Space you are listening to" className="glass-strong flex w-full max-w-md items-center gap-3 rounded-full p-2 pl-3">
         <button type="button" onClick={open} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Open the space">
           <div className="flex shrink-0 -space-x-3">

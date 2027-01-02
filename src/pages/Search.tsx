@@ -82,7 +82,7 @@ const Search = () => {
       <div className="mx-auto max-w-2xl">
         <form onSubmit={event => { event.preventDefault(); setParams(input.trim() ? { q: input.trim() } : {}); }} className="relative mb-4">
           <SearchIcon size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35" />
-          <input autoFocus={!q} value={input} onChange={event => setInput(event.target.value)} maxLength={64} placeholder="Search people, posts and communities" aria-label="Search" className="lune-input h-12 w-full rounded-full pl-11 text-[16px]" />
+          <input autoFocus={!q} value={input} onChange={event => setInput(event.target.value)} maxLength={64} placeholder="Search people, posts and communities" aria-label="Search" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="lune-input h-12 w-full rounded-full pl-11 text-[16px]" />
         </form>
         <div className="mb-4 flex gap-1 overflow-x-auto text-sm" role="tablist">
           {(['all', 'people', 'posts', 'communities'] as const).map(value => (

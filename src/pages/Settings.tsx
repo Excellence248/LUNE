@@ -22,6 +22,7 @@ const Settings = () => (
       <MutedWordsSection />
       <ModerationSection />
       <SettingsCard title="Appearance" description="Pick a background for the app and a wallpaper for your chats, or use your own picture."><AppearancePanel /></SettingsCard>
+      <div className="hidden [@media(pointer:fine)]:block"><SettingsCard title="Keyboard shortcuts" description="Press ? anywhere in Lune to see them all: J and K to move through posts, N to write, / to search.">{null}</SettingsCard></div>
       <DataSection />
     </div>
   </Layout>
