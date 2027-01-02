@@ -4,6 +4,7 @@ import RouteEffects from "@/components/RouteEffects";
 import { Loader2 } from "lucide-react";
 import { AppWrapper } from "./components/lune/AppWrapper";
 import RequireAccount from "./components/auth/RequireAccount";
+import Shortcuts from "./components/lune/Shortcuts";
 import AgeGate from "./components/auth/AgeGate";
 import SecondStepGate from "./components/auth/SecondStepGate";
 // The feed is the first screen almost everyone sees, so it ships with the app. Every other page is
@@ -107,6 +108,7 @@ const App = () => (
       <SecondStepGate>
       <AgeGate>
       <Prefetch />
+      <Shortcuts />
       <Suspense fallback={<PageLoading />}>
       <Routes>
         <Route path="/signin" element={<SignIn />} />

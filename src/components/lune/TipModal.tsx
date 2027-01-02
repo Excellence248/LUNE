@@ -91,7 +91,7 @@ const TipModal = ({ isOpen, onClose, recipient, postId }: TipModalProps) => {
                 ))}
               </div>
               <label className="block text-xs text-white/45">Or another amount (USDC)
-                <input inputMode="decimal" value={custom} disabled={!!step} onChange={event => setCustom(event.target.value.replace(/[^0-9.]/g, '').slice(0, 7))} placeholder="e.g. 3.50" className="lune-input mt-1 w-full text-[16px]" />
+                <input inputMode="decimal" value={custom} disabled={!!step} onChange={event => setCustom(event.target.value.replace(/[^0-9.]/g, '').slice(0, 7))} placeholder="e.g. 3.50" className="lune-input mt-1 h-11 px-3.5 text-[16px]" />
               </label>
               {custom && !valid && <p className="text-xs text-red-300">Tips are from 0.10 to 1,000 USDC.</p>}
               {step ? (

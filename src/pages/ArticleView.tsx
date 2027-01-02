@@ -136,7 +136,7 @@ const ArticleView = () => {
         <div className={article.locked ? 'mt-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-9rem),transparent)]' : 'mt-8'}><ArticleBody body={article.body} /></div>
         {article.locked ? <BuyArticle article={article} signedIn={!!user} onBought={() => setRetry(value => value + 1)} /> : <div ref={end} aria-hidden className="h-px" />}
 
-        <div className="sticky bottom-28 z-20 mt-12 flex justify-center lg:bottom-6">
+        <div className="kb-hide sticky bottom-28 z-20 mt-12 flex justify-center lg:bottom-6">
           <div className="glass flex h-12 items-center gap-1 rounded-full px-1.5">
             {article.published_at && !article.removed_at && (
               <>

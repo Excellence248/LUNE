@@ -65,7 +65,7 @@ const PeoplePicker = ({ people, selected, onToggle, loading, error, empty }: {
     <div className="space-y-2">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" aria-hidden />
-        <Input value={term} onChange={event => setTerm(event.target.value)} placeholder="Search your people" aria-label="Search your people" maxLength={64} className="h-10 pl-9" />
+        <Input value={term} onChange={event => setTerm(event.target.value)} placeholder="Search your people" aria-label="Search your people" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={64} className="h-10 pl-9" />
       </div>
       <div className="max-h-64 overflow-y-auto rounded-xl border border-white/10">
         {loading && <p role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-white/55"><Loader2 className="h-4 w-4 animate-spin" />Loading…</p>}

@@ -76,7 +76,7 @@ const SearchField = ({ onNavigate, autoFocus = false }: { onNavigate?: () => voi
         onChange={event => { setQuery(event.target.value); setOpen(true); setActiveIndex(-1); }}
         onFocus={() => setOpen(true)}
         placeholder="Search Lune…"
-        role="combobox"
+        role="combobox" autoCapitalize="none" autoCorrect="off" spellCheck={false}
         aria-label="Search people by name or username"
         aria-autocomplete="list"
         aria-expanded={open && !!term}

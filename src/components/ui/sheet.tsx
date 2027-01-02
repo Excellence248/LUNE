@@ -97,6 +97,7 @@ const SheetContent = React.forwardRef<
     <SheetOverlay />
     <SheetPrimitive.Content
       ref={ref}
+      data-popup={side}
       className={cn(sheetVariants({ side }), className)}
       {...props}
     >

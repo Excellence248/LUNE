@@ -5,6 +5,7 @@ import { Home, Search, Plus, MessageCircle, User } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import CreatePost from '@/components/lune/CreatePost';
+import { COMPOSE } from '@/components/lune/Shortcuts';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
 import { useGlassSlider } from '@/hooks/useGlassSlider';
@@ -53,13 +54,14 @@ const BottomNav = () => {
   // The "+" opens a post box right where you are, on any page: no scrolling back to the top of Home.
   const [composing, setComposing] = useState(false);
   const navigate = useNavigate();
+  useEffect(() => { const open = () => setComposing(true); window.addEventListener(COMPOSE, open); return () => window.removeEventListener(COMPOSE, open); }, []);
   const active = tabs.findIndex(({ path }) => location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`)));
   const from = useRef(lastTab);
   useEffect(() => { lastTab = active; }, [active]);
   const slider = useGlassSlider({ count: tabs.length, index: active, from: from.current, onSelect: index => navigate(tabs[index].path) });
 
   return (
-    <div className="edge-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 pt-10 lg:hidden">
+    <div className="kb-hide edge-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 pt-10 lg:hidden">
       <div
         className={cn(
           'mx-auto flex items-center gap-2 px-3 pb-[max(12px,env(safe-area-inset-bottom))] transition-[max-width] duration-300 ease-out motion-reduce:transition-none',

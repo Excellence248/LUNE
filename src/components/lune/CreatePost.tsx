@@ -229,7 +229,7 @@ const CreatePost = ({ community, onPosted, placeholder, quote, autoFocus }: { co
                   <div key={at} className="flex items-center gap-2">
                     <input value={option} maxLength={80} disabled={posting} aria-label={`Poll option ${at + 1}`} placeholder={`Option ${at + 1}${at >= 2 ? ' (optional)' : ''}`}
                       onChange={event => setPoll(current => current && { ...current, options: current.options.map((value, i) => (i === at ? event.target.value : value)) })}
-                      className="lune-input h-10 flex-1 text-[16px]" />
+                      className="lune-input h-10 min-w-0 flex-1 px-3.5 text-[16px]" />
                     {at >= 2 && <button type="button" onClick={() => setPoll(current => current && { ...current, options: current.options.filter((_, i) => i !== at) })} aria-label={`Remove option ${at + 1}`} className="text-white/40 hover:text-white"><X size={16} /></button>}
                   </div>
                 ))}

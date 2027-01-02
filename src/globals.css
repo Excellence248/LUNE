@@ -159,7 +159,7 @@ html[data-glass='solid'] :is(.edge-top, .edge-bottom)::after { -webkit-backdrop-
   img, video { height: auto; }
 
   /* iOS zooms into inputs below 16px */
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) {
     input, textarea, select { font-size: 16px !important; }
   }
 
@@ -1041,3 +1041,24 @@ html.light .chat-aside { background: rgba(255,255,255,0.6) !important; border-co
 html.light .tg-out .bg-white { background-color: #fff; }
 html.light .tg-out [class*="bg-white/"] { background-color: rgba(255,255,255,0.22); }
 html.light .tg-out .bg-white, html.light .tg-out .bg-white * { color: #6d28d9; }
+
+/* ---- A phone's keyboard is up (src/lib/keyboard.ts) ---- */
+html[data-keyboard] .kb-hide { display: none; }
+/* Room to scroll the last lines of a page up from behind the keyboard. */
+html[data-keyboard] main { padding-bottom: calc(var(--keyboard) + 6rem); }
+html[data-keyboard] .kb-tight { padding-bottom: 0.6rem; }
+/* Pop-ups sit in the middle of what can be seen, sheets right above the keyboard; both scroll inside if they don't fit. */
+html[data-keyboard] [data-popup='dialog'] {
+  top: calc(var(--seen-top) + var(--seen-height) / 2); max-height: calc(var(--seen-height) - 1rem);
+}
+html[data-keyboard] [data-popup='bottom'] {
+  bottom: calc(var(--keyboard) + 0.5rem); max-height: calc(var(--seen-height) - max(1rem, env(safe-area-inset-top)));
+}
+html[data-keyboard] .kb-fit { top: var(--seen-top); bottom: auto; height: var(--seen-height); }
+html[data-keyboard] .kb-short { aspect-ratio: auto; height: 9rem; }
+html[data-keyboard] [data-sonner-toaster] { translate: 0 var(--seen-top); }
+/* The article toolbar rides on top of the keyboard, where thumbs are. */
+html[data-keyboard] .kb-dock-parent { position: static; }
+html[data-keyboard] .kb-dock { position: fixed; z-index: 60; left: 0.5rem; right: 0.5rem; bottom: calc(var(--keyboard) + 0.5rem); }
+article:focus { outline: none; }
+main article:focus-visible { box-shadow: inset 3px 0 0 0 hsl(271 91% 65% / 0.9); background: rgba(255,255,255,0.03); }

@@ -58,7 +58,7 @@ const Referrals = () => {
         <div className="mb-6 rounded-3xl border border-lune-400/25 bg-gradient-to-br from-lune-600/25 via-lune-900/40 to-lune-950/30 p-5">
           <p className="mb-2 text-sm font-semibold text-white/80">Your invite link</p>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <input readOnly value={link} onFocus={event => event.currentTarget.select()} aria-label="Your invite link" className="lune-input min-w-0 flex-1 text-[15px]" />
+            <input readOnly value={link} onFocus={event => event.currentTarget.select()} aria-label="Your invite link" className="lune-input h-11 min-w-0 flex-1 px-3.5 text-[15px]" />
             <div className="flex gap-2">
               <button onClick={() => void copy()} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-white/15 px-4 text-sm text-white/85 hover:text-white sm:flex-none">{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? 'Copied' : 'Copy'}</button>
               <button onClick={() => void share()} className="lune-btn h-11 flex-1 px-5 text-sm sm:flex-none"><Share2 size={16} className="mr-2" />Share</button>

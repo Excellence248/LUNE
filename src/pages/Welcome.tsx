@@ -211,7 +211,7 @@ const WelcomeFlow = ({ user }: { user: AccountUser }) => {
             <label htmlFor="welcome-username" className="text-sm text-white/70">Username</label>
             <div className="relative">
               <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/35">@</span>
-              <Input id="welcome-username" value={username} onChange={event => setUsername(event.target.value)} maxLength={64} autoComplete="username" autoFocus placeholder="yourname" className="h-12 rounded-xl border-white/10 glass-soft pl-9" />
+              <Input id="welcome-username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} onChange={event => setUsername(event.target.value)} maxLength={64} autoComplete="username" autoFocus placeholder="yourname" className="h-12 rounded-xl border-white/10 glass-soft pl-9" />
             </div>
             <p className="min-h-4 text-xs" aria-live="polite">{status}</p>
           </div>

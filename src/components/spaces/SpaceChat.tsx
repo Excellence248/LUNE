@@ -28,6 +28,8 @@ const SpaceChat = ({ lines, me, members, closed, canModerate, onSend, onRemove, 
   const last = lines[lines.length - 1];
   useLayoutEffect(() => { if (atEnd.current || last?.from === me) toEnd(); else setBehind(true); }, [last?.id, me]);
   useEffect(() => { toEnd(); }, []);
+  // The keyboard opening makes the list shorter: stay on the newest line.
+  useEffect(() => { const el = list.current; if (!el) return; const watch = new ResizeObserver(() => { if (atEnd.current) toEnd(); }); watch.observe(el); return () => watch.disconnect(); }, []);
 
   const send = (event: FormEvent) => {
     event.preventDefault();
@@ -66,7 +68,7 @@ const SpaceChat = ({ lines, me, members, closed, canModerate, onSend, onRemove, 
       {behind && <button type="button" onClick={toEnd} className="glass absolute bottom-20 left-1/2 flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"><ArrowDown size={14} />New messages</button>}
       {locked && lines.length > 0 && <p className="px-4 pb-4 text-center text-xs text-white/45">The host turned chat off.</p>}
       {!locked && (
-        <form onSubmit={send} className="flex items-center gap-2 p-3 pt-1">
+        <form onSubmit={send} data-keep-keyboard className="flex items-center gap-2 p-3 pt-1">
           <input value={text} onChange={event => setText(event.target.value)} maxLength={300} placeholder="Say something" aria-label="Chat message" autoComplete="off" enterKeyHint="send"
             className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.06] px-4 text-sm text-white outline-none placeholder:text-white/40 focus:border-lune-400/50" />
           <button type="submit" disabled={!text.trim()} aria-label="Send" className="glass-accent flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-opacity disabled:opacity-40"><ArrowUp size={18} /></button>

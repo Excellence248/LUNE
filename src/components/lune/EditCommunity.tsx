@@ -55,19 +55,19 @@ const EditCommunity = ({ community, open, onClose, onSaved }: { community: Commu
           <DialogTitle>Edit community</DialogTitle>
           <DialogDescription>The web address stays the same so existing links keep working.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="min-w-0 space-y-4">
           <Picture label="cover picture" current={community.cover_url} file={cover} onPick={setCover} wide />
           <div className="flex items-center gap-3">
             <Picture label="picture" current={community.avatar_url} file={avatar} onPick={setAvatar} />
-            <label className="block flex-1 text-xs text-white/50">Name
-              <input value={name} maxLength={60} required onChange={event => setName(event.target.value)} className="lune-input mt-1 w-full text-[16px]" />
+            <label className="block min-w-0 flex-1 text-xs text-white/50">Name
+              <input value={name} maxLength={60} required onChange={event => setName(event.target.value)} className="lune-input mt-1 h-11 px-3.5 text-[16px]" />
             </label>
           </div>
           <label className="block text-xs text-white/50">What is it about?
-            <textarea value={description} maxLength={500} rows={3} onChange={event => setDescription(event.target.value)} className="lune-input mt-1 w-full resize-none text-[16px]" />
+            <textarea value={description} maxLength={500} rows={3} onChange={event => setDescription(event.target.value)} className="lune-input mt-1 resize-none px-3.5 py-2.5 text-[16px]" />
           </label>
           <label className="block text-xs text-white/50">Rules
-            <textarea value={rules} maxLength={1000} rows={3} onChange={event => setRules(event.target.value)} className="lune-input mt-1 w-full resize-none text-[16px]" />
+            <textarea value={rules} maxLength={1000} rows={3} onChange={event => setRules(event.target.value)} className="lune-input mt-1 resize-none px-3.5 py-2.5 text-[16px]" />
           </label>
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           <div className="flex justify-end gap-2">

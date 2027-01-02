@@ -248,7 +248,7 @@ const Room = ({ id, room, me }: { id: string; room: SpaceRoom; me: string }) => 
         )}
       </div>
 
-      <div className={cn('pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-3 lg:bottom-6 lg:pl-72', wide && 'xl:pr-[23.5rem]')}>
+      <div className={cn('kb-hide pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-3 lg:bottom-6 lg:pl-72', wide && 'xl:pr-[23.5rem]')}>
         <div role="toolbar" aria-label="Space controls" className="glass-strong pointer-events-auto flex items-center gap-1 rounded-full p-1.5">
           {room.role !== 'listener' ? (
             <button type="button" onClick={room.toggleMute} aria-pressed={!room.muted} className={cn('flex h-12 items-center gap-2 rounded-full px-5 text-sm font-semibold', room.muted ? 'bg-white/10 text-white' : 'glass-accent')}>{room.muted ? <MicOff size={18} /> : <Mic size={18} />}{room.muted ? 'Unmute' : 'Mute'}</button>

@@ -55,6 +55,7 @@ const ReactionButton = ({ likes, mine, disabled, signedIn, onReact }: Props) => 
         type="button"
         disabled={disabled}
         title={label}
+        data-key="like"
         aria-label={label}
         aria-pressed={!!mine}
         aria-haspopup="menu"
