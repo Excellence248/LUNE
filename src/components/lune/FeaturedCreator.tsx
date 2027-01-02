@@ -36,7 +36,8 @@ const FeaturedCreator = () => {
 
   return (
     <section aria-label="Featured creator" className="relative mx-4 mt-4 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-lune-500/25 via-lune-900/40 to-fuchsia-500/10 p-5 shadow-[0_20px_50px_-24px_hsl(271_91%_60%/0.7)] md:mx-6">
-      <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-44 w-44 rounded-full bg-lune-400/30 blur-3xl" />
+      {/* A gradient, not a blur: iPhones leave a dark square in a blurred glow where a button sits on it. */}
+      <div aria-hidden className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 bg-[radial-gradient(closest-side,hsl(271_91%_70%/0.24),transparent)]" />
       <div aria-hidden className="pointer-events-none absolute -bottom-12 right-4 flex h-32 w-32 items-center justify-center rounded-[2rem] bg-gradient-to-br from-lune-300/40 to-lune-600/30 -rotate-12 shadow-[0_10px_40px_-8px_hsl(271_91%_65%/0.6)]"><Crown size={64} className="text-white/80" strokeWidth={1.4} /></div>
       <button type="button" onClick={close} aria-label="Hide for today" className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"><X size={16} /></button>
       <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-lune-200"><Sparkles size={13} />Featured creator</p>
