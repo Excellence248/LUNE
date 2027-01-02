@@ -25,7 +25,7 @@ const files = readdirSync(folder).filter(name => name.endsWith('.sql')).sort();
 // Databases set up by hand before this script existed: how to tell which files they already have. Everything up to BASE
 // went in together with the version of the site that is live; the later ones are looked up one by one.
 const BASE = { file: '20261213_appeals.sql', table: 'public.appeals' };
-const KNOWN = { '20270101_articles.sql': 'public.articles', '20270102_spaces.sql': 'public.spaces_scheduled', '20270103_security_feed_recordings.sql': 'public.wallet_sessions' };
+const KNOWN = { '20270101_articles.sql': 'public.articles', '20270102_spaces.sql': 'public.spaces_scheduled', '20270103_security_feed_recordings.sql': 'public.wallet_sessions', '20270104_team_follows.sql': 'public.team_follows' };
 
 const { default: pg } = await import('pg');
 // A lock needs one steady connection, which Neon's pooled address doesn't give.
