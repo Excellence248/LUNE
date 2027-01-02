@@ -16,6 +16,7 @@ const ACTION_LABELS: Record<AuditEntry['action'], string> = {
   remove_story: 'Removed story',
   remove_message: 'Removed chat message',
   remove_article: 'Took down article',
+  remove_recording: 'Deleted recorded space',
 };
 
 const detail = (entry: AuditEntry) => {

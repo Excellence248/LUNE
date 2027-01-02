@@ -6,6 +6,9 @@ import "./globals.css";
 import "./lib/glass";
 import { registerServiceWorker } from "./hooks/usePush";
 import { rememberReferral } from "./hooks/useReferral";
+import { watchErrors } from "./lib/errorReports";
+
+watchErrors();
 
 registerServiceWorker();
 rememberReferral();

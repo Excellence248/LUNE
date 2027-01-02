@@ -90,6 +90,16 @@ export const subscribeTo = (creatorId: string, walletName: WalletName, onStep: (
     (reference, signature) => api<{ status: 'paid' | 'pending'; expires_at?: string | null }>('/api/subscriptions', { method: 'POST', body: { action: 'confirm', reference, signature } }),
   ) as Promise<{ status: 'paid'; expires_at?: string | null }>;
 
+/** Buys one article for good, in USDC (to Lune, which keeps its fee and pays the writer). */
+export const buyArticle = (articleId: string, walletName: WalletName, onStep: (step: PaymentStep) => void) =>
+  sendUsdc(walletName, onStep,
+    async () => {
+      const order = await api<{ reference: string; treasury: string; mint: string; amount: number; decimals: number }>('/api/articles/orders', { method: 'POST', body: { action: 'create', article_id: articleId } });
+      return { ...order, recipient: order.treasury };
+    },
+    (reference, signature) => api<{ status: 'paid' | 'pending' }>('/api/articles/orders', { method: 'POST', body: { action: 'confirm', reference, signature } }),
+  );
+
 /** Tips a post's author in USDC, straight to their own wallet. */
 export const tipPost = (postId: string, amount: number, walletName: WalletName, onStep: (step: PaymentStep) => void) =>
   sendUsdc(walletName, onStep,

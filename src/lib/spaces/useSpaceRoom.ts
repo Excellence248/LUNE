@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { holdAudio, onAppReturn, reviveTrack } from '@/lib/liveAudio';
 import { showError, showSuccess } from '@/utils/toast';
+import { recordSpace, type SpaceRecorder } from '@/lib/spaces/recorder';
 import { createSpaceTransport, type SpaceMessage, type SpaceTransport } from '@/lib/spaces/transport';
 
 /*
@@ -26,6 +27,8 @@ export interface SpaceMember {
   handAt?: number | null;
   /** Set by the server: the member's SFU session, and whether their mic is being sent. */
   media?: { session: string; mic: boolean } | null;
+  /** This speaker agreed to be in the recording. */
+  recOk?: boolean;
 }
 export type SpaceStatus = 'connecting' | 'live' | 'ended' | 'error';
 export interface LobbySpace {
@@ -33,7 +36,9 @@ export interface LobbySpace {
   faces?: { name: string; avatar: string }[];
 }
 /** The space itself, as the server holds it. */
-export interface SpaceInfo { id: string; title: string; topic: string | null; hostId: string; hostName: string; hostAvatar: string; startedAt: number; chat: boolean; requests: boolean; peak: number }
+export interface SpaceInfo { id: string; title: string; topic: string | null; hostId: string; hostName: string; hostAvatar: string; startedAt: number; chat: boolean; requests: boolean; peak: number; recording?: boolean }
+/** The host's own recording of this space. */
+export type Replay = { state: 'off' | 'starting' | 'on' | 'saving' | 'failed' | 'short' } | { state: 'saved'; id: string };
 export interface ChatLine { id: string; from: string; name: string; display?: string; avatar: string; text: string; sending?: boolean }
 export interface Reaction { key: number; from: string; emoji: string }
 export interface SpaceOptions { chat?: boolean; requests?: boolean }
@@ -45,10 +50,11 @@ interface TracksResponse {
 /** A speaker's mic this member receives. `mid` is set once the SFU has added it to our connection. */
 interface Pulled { session: string; mid?: string; audio?: HTMLAudioElement }
 interface Me { id: string; name: string; avatar: string; }
-interface Options extends SpaceOptions { host: boolean; title?: string; topic?: string | null }
+interface Options extends SpaceOptions { host: boolean; title?: string; topic?: string | null; record?: boolean }
 interface Controls {
   toggleMute: () => void; raiseHand: () => void; control: (type: string, to?: string) => void; leave: () => void; resume: () => void;
   answerInvite: (accept: boolean) => void; say: (text: string) => void; unsay: (id: string) => void; react: (emoji: string) => void; setOptions: (next: SpaceOptions) => void;
+  record: (on: boolean) => void; agree: (yes: boolean) => void;
 }
 
 const MIC: MediaStreamConstraints = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
@@ -65,7 +71,7 @@ const gathered = (pc: RTCPeerConnection) => new Promise<void>(resolve => {
   pc.addEventListener('icegatheringstatechange', check);
 });
 
-export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '', topic = null, chat: chatOn, requests: requestsOn }: Options, enabled: boolean) => {
+export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '', topic = null, chat: chatOn, requests: requestsOn, record: recordFirst }: Options, enabled: boolean) => {
   const [members, setMembers] = useState<SpaceMember[]>([]);
   const [status, setStatus] = useState<SpaceStatus>('connecting');
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +88,8 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
   const [chat, setChat] = useState<ChatLine[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [endedAt, setEndedAt] = useState(0);
+  const [replay, setReplay] = useState<Replay>({ state: 'off' });
+  const [agreed, setAgreed] = useState<boolean | null>(null);
 
   const controls = useRef<Controls>();
   const meId = me?.id; const meName = me?.name; const meAvatar = me?.avatar;
@@ -98,6 +106,9 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
     let myMuted = false, myHand = false, current: SpaceMember[] = [];
     let hostSeen = host;
     let ctx: AudioContext | null = null;
+    let recorder: SpaceRecorder | null = null, recorderAsked = false;
+    let triedFirst = false;
+    let recOk: boolean | null = null; // may our voice be in the host's recording? null: not asked yet
     const levels = new Map<string, () => number>();
     let endTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -114,7 +125,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
 
     const canSend = () => myRole !== 'listener';
     // Only what we are doing. Who we are is filled in by the server.
-    const meta = () => ({ role: myRole, hand: myHand, muted: myMuted || micCut });
+    const meta = () => ({ role: myRole, hand: myHand, muted: myMuted || micCut, recOk: recOk === true });
     const lobbyMeta = () => ({ title, topic, ...options });
     const publish = () => { if (!closed) transport?.track(meta()); };
     const media = <T,>(op: string, body: object = {}) => api<T>(`/api/spaces/${encodeURIComponent(spaceId)}/media`, { method: 'POST', body: { op, ...body } });
@@ -128,6 +139,48 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
         const buf = new Uint8Array(analyser.fftSize);
         levels.set(id, () => { analyser.getByteTimeDomainData(buf); let s = 0; for (const v of buf) s += (v - 128) ** 2; return Math.sqrt(s / buf.length) / 128; });
       } catch { /* the speaking indicator is cosmetic */ }
+    };
+
+    /** The host, and every speaker who said yes. Nobody else's voice is ever in the recording. */
+    const mixVoices = () => {
+      if (!recorder) return;
+      const voices = new Map<string, MediaStream>();
+      if (mic) voices.set(meId, mic);
+      for (const m of current) {
+        const stream = m.recOk && m.role !== 'listener' ? pulled.get(m.id)?.audio?.srcObject : null;
+        if (stream) voices.set(m.id, stream as MediaStream);
+      }
+      recorder.voices(voices);
+    };
+    const startRecording = async () => {
+      if (!host || recorderAsked || closed) return;
+      recorderAsked = true;
+      setReplay({ state: 'starting' });
+      try {
+        ctx ??= new AudioContext();
+        const mine = await recordSpace(ctx, spaceId, why => { void stopRecording(); showError(why); });
+        recorder = mine;
+        // The space ended, or recording was switched off again, while it was starting.
+        if (closed || !recorderAsked) { await stopRecording(); return; }
+        mixVoices();
+        setReplay({ state: 'on' });
+      } catch (e) {
+        recorderAsked = false;
+        setReplay({ state: 'off' });
+        showError(e instanceof Error ? e.message : 'The recording could not start.');
+      }
+    };
+    const stopRecording = async () => {
+      const mine = recorder;
+      recorderAsked = false;
+      if (!mine) return;
+      recorder = null;
+      setReplay({ state: 'saving' });
+      try {
+        const id = await mine.stop();
+        setReplay(id ? { state: 'saved', id } : { state: 'short' });
+        if (id) showSuccess('Your recording is ready on the Spaces page.'); else showError('The recording was too short to keep.');
+      } catch { setReplay({ state: 'failed' }); showError('The end of your recording couldn’t be sent. What arrived will show up on the Spaces page within a few minutes.'); }
     };
 
     const followMic = (track?: MediaStreamTrack) => {
@@ -156,7 +209,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
             fresh.enabled = !myMuted;
             old.onmute = old.onunmute = old.onended = null;
             mic = new MediaStream([fresh]);
-            followMic(fresh); watch(meId, mic);
+            followMic(fresh); watch(meId, mic); mixVoices();
             await micTx?.sender.replaceTrack(fresh).catch(() => undefined);
           }
           const back = fresh ?? old;
@@ -217,7 +270,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
         if ((p.audio?.srcObject as MediaStream | null)?.getTracks().includes(track)) return;
         const stream = new MediaStream([track]);
         p.audio ??= new Audio();
-        p.audio.autoplay = true; p.audio.srcObject = stream; watch(id, stream);
+        p.audio.autoplay = true; p.audio.srcObject = stream; watch(id, stream); mixVoices();
         p.audio.play().then(() => setAudioBlocked(false)).catch(() => setAudioBlocked(true));
       };
       next.onconnectionstatechange = () => { if (next.connectionState === 'failed' && pc === next) resetMedia(); };
@@ -306,8 +359,10 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
       stopReturn(); held.release();
       pulled.forEach(silence); pulled.clear();
       pc?.close(); pc = null;
+      const sound = ctx;
+      // The recording's last seconds come out of the same sound system, so that closes after it.
+      if (recorder) void stopRecording().finally(() => sound?.close()); else void sound?.close();
       releaseMic();
-      void ctx?.close();
       transport?.close();
     };
     const endRoom = (message?: string) => {
@@ -330,6 +385,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
         endTimer = setTimeout(() => endRoom('The host left, so this space has ended.'), 8000);
       }
       reconcile();
+      mixVoices();
     };
 
     const becomeListener = () => {
@@ -404,6 +460,8 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
       },
       react: emoji => { showReaction(meId, emoji); void transport?.send('reaction', { emoji }).catch(() => undefined); },
       setOptions: next => { options = { ...options, ...next }; setInfo(i => i && { ...i, ...next }); publish(); },
+      record: on => { if (on) void startRecording(); else void stopRecording(); },
+      agree: yes => { recOk = yes; setAgreed(yes); publish(); },
       leave: () => endRoom(),
       resume: () => { pulled.forEach(p => { void p.audio?.play().then(() => setAudioBlocked(false)); }); void ctx?.resume(); },
     };
@@ -421,7 +479,7 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
       };
       transport = createSpaceTransport<SpaceMember, SpaceInfo>(spaceId, {
         lobby: host ? lobbyMeta : undefined,
-        onRoom: next => { if (next?.title) { setInfo({ ...next, chat: next.chat !== false, requests: next.requests !== false }); setRoomTitle(next.title); describe(next.title); } },
+        onRoom: next => { if (next?.title) { setInfo({ ...next, chat: next.chat !== false, requests: next.requests !== false }); setRoomTitle(next.title); describe(next.title); if (recordFirst && !triedFirst) { triedFirst = true; void startRecording(); } } },
         onOffline: setOffline,
         onMembers: onSync,
         onMessage,
@@ -439,7 +497,9 @@ export const useSpaceRoom = (spaceId: string, me: Me | null, { host, title = '',
   }, [spaceId, meId, host, enabled]);
 
   return {
-    members, status, error, role, muted, hand, speaking, roomTitle, audioBlocked, info, offline, invited, chat, reactions, endedAt,
+    members, status, error, role, muted, hand, speaking, roomTitle, audioBlocked, info, offline, invited, chat, reactions, endedAt, replay, agreed,
+    record: useCallback((on: boolean) => controls.current?.record(on), []),
+    agreeToRecording: useCallback((yes: boolean) => controls.current?.agree(yes), []),
     toggleMute: useCallback(() => controls.current?.toggleMute(), []),
     raiseHand: useCallback(() => controls.current?.raiseHand(), []),
     promote: useCallback((id: string) => controls.current?.control('promote', id), []),

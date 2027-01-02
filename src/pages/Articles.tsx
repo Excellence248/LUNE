@@ -6,12 +6,14 @@ import { EmptyState, PageHeader } from '@/components/lune/Brand';
 import Layout from '@/components/lune/Layout';
 import Segmented from '@/components/lune/Segmented';
 import { BadgeSeal } from '@/components/lune/VerifiedBadge';
+import { useFeatures } from '@/lib/features';
 import { useWallet } from '@/context/WalletContext';
 
-const FEEDS: [ArticleFeed, string][] = [['latest', 'Latest'], ['following', 'Following'], ['mine', 'Mine']];
+const FEEDS: [ArticleFeed, string][] = [['latest', 'Latest'], ['following', 'Following'], ['saved', 'Saved'], ['mine', 'Mine']];
 const EMPTY: Record<ArticleFeed, [string, string]> = {
   latest: ['No articles yet', 'The first one could be yours.'],
   following: ['Nothing from people you follow', 'When someone you follow publishes an article, it shows up here.'],
+  saved: ['Your reading list is empty', 'Tap Save on an article to keep it here for later. Only you can see this list.'],
   mine: ['You haven’t written anything yet', 'Drafts are saved as you type, and only you can see them.'],
 };
 
@@ -26,6 +28,7 @@ const TickNeeded = () => (
 
 const Articles = () => {
   const { user } = useWallet();
+  const { news } = useFeatures();
   const [feed, setFeed] = useState<ArticleFeed>('latest');
   // Comes from the server with the list, so it follows the tick itself, not what this page guesses.
   const [canWrite, setCanWrite] = useState<boolean | null>(null);
@@ -37,7 +40,7 @@ const Articles = () => {
         <PageHeader eyebrow="Articles" icon={Newspaper} title="Long reads" description="Stories, guides and ideas from verified writers on Lune."
           actions={canWrite ? <Link to="/articles/new" className="lune-btn h-11 text-sm"><PenLine size={16} />Write</Link> : undefined} className="mb-6 md:mb-8" />
         {user && canWrite === false && <TickNeeded />}
-        {user && <Segmented label="Articles" value={feed} onChange={(next: ArticleFeed) => setFeed(next)} options={FEEDS} className="mb-6 sm:max-w-sm" />}
+        {user && <Segmented label="Articles" value={feed} onChange={(next: ArticleFeed) => setFeed(next)} options={news ? FEEDS : FEEDS.filter(([key]) => key !== 'saved')} className="mb-6 sm:max-w-md" />}
         <ArticleList key={`${user?.id ?? 'guest'}-${shown}`} feed={shown} onLoaded={page => setCanWrite(page.available ? page.can_write : null)}
           empty={<div className="lune-card"><EmptyState icon={Newspaper} title={title}>{text}</EmptyState></div>} />
       </div>

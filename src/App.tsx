@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { AppWrapper } from "./components/lune/AppWrapper";
 import RequireAccount from "./components/auth/RequireAccount";
 import AgeGate from "./components/auth/AgeGate";
+import SecondStepGate from "./components/auth/SecondStepGate";
 // The feed is the first screen almost everyone sees, so it ships with the app. Every other page is
 // downloaded the first time it is opened, which keeps the first load small on phones.
 import Index from "./pages/Index";
@@ -45,6 +46,7 @@ const PostDetail = page(loadPostDetail);
 const Launchpad = page(() => import("./pages/Launchpad"));
 const LaunchpadDetail = page(() => import("./pages/LaunchpadDetail"));
 const Spaces = page(() => import("./pages/Spaces"));
+const SpaceReplay = page(() => import("./pages/SpaceReplay"));
 const LiveSpace = page(() => import("./pages/LiveSpace"));
 const Premium = page(() => import("./pages/Premium"));
 const Wallet = page(() => import("./pages/Wallet"));
@@ -102,6 +104,7 @@ const App = () => (
   <AppWrapper>
     <BrowserRouter>
       <RouteEffects />
+      <SecondStepGate>
       <AgeGate>
       <Prefetch />
       <Suspense fallback={<PageLoading />}>
@@ -123,6 +126,7 @@ const App = () => (
         <Route path="/staking" element={<Staking />} />
         <Route path="/premium" element={<Premium />} />
         <Route path="/spaces" element={<Spaces />} />
+        <Route path="/spaces/replay/:id" element={<SpaceReplay />} />
         <Route path="/spaces/:id" element={<LiveSpace />} />
         <Route path="/wallet" element={<Wallet />} />
         <Route path="/jobs" element={<Jobs />} />
@@ -158,6 +162,7 @@ const App = () => (
       </Routes>
       </Suspense>
       </AgeGate>
+      </SecondStepGate>
     </BrowserRouter>
   </AppWrapper>
 );

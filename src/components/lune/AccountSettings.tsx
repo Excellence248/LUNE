@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, KeyRound, Loader2, LogOut, MailCheck, ShieldOff, VolumeX, Wallet, X } from 'lucide-react';
+import { Download, KeyRound, Loader2, MailCheck, ShieldOff, VolumeX, Wallet, X } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,22 +68,11 @@ const ChangePassword = () => {
   );
 };
 
-/** How you sign in, your password, and signing out everywhere else. */
+/** How you sign in, and your password. */
 export const AccountSection = () => {
   const { session, user } = useWallet();
-  const [others, setOthers] = useState(false);
   if (!user || !session) return null;
   const emailAccount = session.kind === 'email';
-
-  const signOutOthers = async () => {
-    setOthers(true);
-    try {
-      await api('/api/auth/revoke-other-sessions', { method: 'POST', body: {} });
-      showSuccess('You’re signed out on every other device.');
-    } catch (cause) {
-      showError(cause instanceof Error ? cause.message : 'That could not be done. Please try again.');
-    } finally { setOthers(false); }
-  };
 
   return (
     <SettingsCard title="Account" description="How you sign in to Lune.">
@@ -96,10 +85,6 @@ export const AccountSection = () => {
           </div>
         </div>
         {emailAccount ? <ChangePassword /> : <p className="text-sm text-white/45">Wallet accounts have no password. Keep your wallet’s recovery phrase safe.</p>}
-        <div>
-          <Button variant="outline" disabled={others} onClick={() => void signOutOthers()} className="rounded-full border-white/15 bg-transparent">{others ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogOut size={15} className="mr-2" />}Sign out on other devices</Button>
-          <p className="mt-1.5 text-xs text-white/35">Useful if you lost a phone or used a shared computer. You stay signed in here.</p>
-        </div>
       </div>
     </SettingsCard>
   );

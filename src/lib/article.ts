@@ -7,14 +7,21 @@ export interface ArticleSummary {
   id: string; user_id: string; title: string; subtitle: string; cover_url: string | null; words: number; excerpt?: string;
   updated_at: string; published_at: string | null; edited_at: string | null; removed_at: string | null;
   author: ArticleAuthor; likes: number; liked: boolean;
+  /** In USDC; null is free. `bought`: the reader paid for it. Both absent until the site's database has them. */
+  price?: number | null; bought?: boolean; saved?: boolean;
 }
-export interface Article extends ArticleSummary { body: string }
+/** `locked`: only the opening is here; the rest comes once it is paid for. */
+export interface Article extends ArticleSummary { body: string; locked?: boolean }
+export interface ArticleStats { title: string; published_at: string | null; price: number | null; readers: number; finished: number; likes: number; saves: number; sales: number; earned: number; days: { day: string; readers: number }[] }
 export interface ArticlePage { available: boolean; can_write: boolean; items: ArticleSummary[]; hasMore: boolean }
 
 export const TITLE_MAX = 150;
 export const SUBTITLE_MAX = 300;
 export const BODY_MAX = 60_000;
 export const MIN_WORDS = 20;
+export const PRICE_MIN = 1;
+export const PRICE_MAX = 100;
+export const money = (value: number) => `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
 
 export type Inline =
   | { kind: 'text' | 'code'; text: string }

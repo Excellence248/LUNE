@@ -49,6 +49,11 @@ export const LIMITS = {
   spaceRemind: [60, 600],
   articleSave: [400, 3600],
   articlePublish: [10, 3600],
+  twoStep: [10, 900],
+  errorReport: [30, 600],
+  translate: [100, 3600],
+  recordingStart: [12, 3600],
+  recordingPart: [400, 3600],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** The caller's IP as Vercel reports it; "local" in development. */

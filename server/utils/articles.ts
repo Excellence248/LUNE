@@ -25,6 +25,26 @@ export const requireArticles = async () => {
   if (!(await articlesReady())) throw new HTTPError('Articles aren’t available yet. Please try again soon.', { status: 503 });
 };
 
+/** The part of a paid article anyone can read: its opening, cut at the end of a paragraph or word. */
+export const previewOf = (body: string) => {
+  const start = body.slice(0, 700);
+  const cut = Math.max(start.lastIndexOf('\n\n'), 0);
+  return body.length <= 700 ? start.slice(0, Math.floor(body.length / 2)).replace(/\S*$/, '') : cut > 250 ? start.slice(0, cut) : start.replace(/\S*$/, '');
+};
+
+/** Who may read an article now: its writer always; anyone while it is up; a buyer also after it went back to a draft. */
+export const openTo = (buyers: boolean) => `(a.user_id = $2::uuid or (a.removed_at is null
+  and (a.published_at is not null ${buyers ? 'or public.bought_article(a.id, $2::uuid)' : ''})
+  and ($2::uuid is null or not public.is_blocked_between(a.user_id, $2::uuid) ${buyers ? 'or public.bought_article(a.id, $2::uuid)' : ''})))`;
+
+/** A price in USDC from a request: null for free. */
+export const readPrice = (value: unknown): number | null => {
+  if (value === null) return null;
+  const price = Math.round(Number(value) * 100) / 100;
+  if (typeof value !== 'number' || !Number.isFinite(price) || price < 1 || price > 100) throw new HTTPError('Choose a price from $1 to $100.', { status: 400 });
+  return price;
+};
+
 export const hasTick = async (profileId: string) => {
   const [row] = await sql`select public.has_tick(${profileId}) as ok`;
   return !!row?.ok;

@@ -1,9 +1,10 @@
 import { defineHandler } from 'nitro';
-import { HTTPError, readBody, setCookie } from 'nitro/h3';
+import { HTTPError, readBody } from 'nitro/h3';
 import { clientIp, rateLimit } from '../../../utils/limits';
 import { sql } from '../../../utils/db';
-import { isLocalHost } from '../../../utils/requestGuard';
-import { SESSION_DAYS, WALLET_COOKIE, checkSignature, createWalletSession, isWalletAddress } from '../../../utils/wallet';
+import { newsReady } from '../../../utils/ready';
+import { startWalletSession } from '../../../utils/twoStep';
+import { checkSignature, isWalletAddress } from '../../../utils/wallet';
 
 interface Body { address?: unknown; nonce?: unknown; signature?: unknown }
 
@@ -20,12 +21,6 @@ export default defineHandler(async (event) => {
   const [profile] = await sql`
     select p.id, p.username, p.display_name, p.bio, public.avatar_src(p) as avatar_url, p.cover_url, p.wallet_address
     from public.ensure_wallet_profile(${address}) p`;
-  setCookie(event, WALLET_COOKIE, createWalletSession(profile.id, address), {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: !isLocalHost(event.req.headers.get('host')),
-    path: '/',
-    maxAge: SESSION_DAYS * 86400,
-  });
+  await startWalletSession(event, profile.id as string, address, await newsReady());
   return profile;
 });

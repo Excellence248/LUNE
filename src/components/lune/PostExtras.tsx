@@ -1,3 +1,4 @@
+import { sized } from '@/lib/images';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDistanceToNowStrict } from 'date-fns';
@@ -25,7 +26,7 @@ export const QuoteCard = ({ quote, compact = false }: { quote: Quote; compact?: 
       <span className="shrink-0 text-white/30">· {formatDistanceToNowStrict(new Date(quote.created_at))}</span>
     </div>
     {quote.content && <p className={cn('mt-1 whitespace-pre-wrap break-words text-sm text-white/75', compact ? 'line-clamp-3' : 'line-clamp-6')}>{quote.content}</p>}
-    {quote.images?.length > 0 && <img src={quote.images[0]} alt="" loading="lazy" className="mt-2 max-h-48 w-full rounded-xl object-cover" />}
+    {quote.images?.length > 0 && <img src={sized(quote.images[0], 640)} alt="" loading="lazy" className="mt-2 max-h-48 w-full rounded-xl object-cover" />}
   </Link>
 );
 

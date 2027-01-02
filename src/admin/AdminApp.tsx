@@ -5,9 +5,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Toaster } from '@/components/ui/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import CodeForm from '@/components/auth/CodeForm';
 import AuditLog from './AuditLog';
 import Communities from './Communities';
 import Content from './Content';
+import Errors from './Errors';
 import Members from './Members';
 import Overview from './Overview';
 import Appeals from './Appeals';
@@ -18,6 +20,7 @@ import { ApiError, api, type AdminMe } from './api';
 type State =
   | { status: 'loading' }
   | { status: 'signed-out' }
+  | { status: 'code' }
   | { status: 'denied'; message: string }
   | { status: 'error'; message: string }
   | { status: 'ready'; me: AdminMe };
@@ -96,7 +99,10 @@ const AdminApp = () => {
     try {
       setState({ status: 'ready', me: await api<AdminMe>('/api/admin/me') });
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 401) setState({ status: 'signed-out' });
+      if (cause instanceof ApiError && cause.status === 401) {
+        const { secondStep } = await api<{ secondStep?: boolean }>('/api/me').catch(() => ({ secondStep: false }));
+        setState({ status: secondStep ? 'code' : 'signed-out' });
+      }
       else if (cause instanceof ApiError && cause.status === 403) setState({ status: 'denied', message: cause.message });
       else setState({ status: 'error', message: cause instanceof Error ? cause.message : 'The admin panel could not load.' });
     }
@@ -121,6 +127,14 @@ const AdminApp = () => {
     page = <main role="status" className="flex min-h-screen items-center justify-center gap-2 bg-background text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /> Loading…</main>;
   } else if (state.status === 'signed-out') {
     page = <SignIn onSignedIn={load} />;
+  } else if (state.status === 'code') {
+    page = (
+      <Screen>
+        <Heading>One more step</Heading>
+        <p className="mb-5 text-sm text-muted-foreground">Type the code your authenticator app shows for Lune.</p>
+        <CodeForm onCode={async (code, remember) => { await api('/api/session/second-step', { method: 'POST', body: { code, remember } }); await load(); }} onCancel={() => void signOut()} />
+      </Screen>
+    );
   } else if (state.status === 'denied' || state.status === 'error') {
     page = (
       <Screen>
@@ -154,6 +168,7 @@ const AdminApp = () => {
               <TabsTrigger value="members">Members</TabsTrigger>
               <TabsTrigger value="content">Content</TabsTrigger>
               <TabsTrigger value="communities">Communities</TabsTrigger>
+              <TabsTrigger value="errors">Errors</TabsTrigger>
               {can('payout.manage') && <TabsTrigger value="payouts">Payouts</TabsTrigger>}
               {can('audit.read') && <TabsTrigger value="audit">Audit log</TabsTrigger>}
             </TabsList>
@@ -163,6 +178,7 @@ const AdminApp = () => {
             <TabsContent value="members"><Members can={can} /></TabsContent>
             <TabsContent value="content"><Content canRemove={can('content.remove_any')} /></TabsContent>
             <TabsContent value="communities"><Communities canRemove={can('content.remove_any')} /></TabsContent>
+            <TabsContent value="errors"><Errors /></TabsContent>
             {can('payout.manage') && <TabsContent value="payouts"><Payouts /></TabsContent>}
             {can('audit.read') && <TabsContent value="audit"><AuditLog /></TabsContent>}
           </Tabs>

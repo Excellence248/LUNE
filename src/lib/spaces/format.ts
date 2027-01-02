@@ -6,6 +6,9 @@ export type SpacePreview =
 
 export interface PlannedSpace { id: string; title: string; topic: string | null; startsAt: string; hostId: string; hostName: string; hostAvatar: string; waiting: number; reminded: boolean }
 
+/** A recorded space. */
+export interface SpaceReplay { id: string; title: string; topic: string | null; started_at: string; duration_ms: number; plays: number; host_id: string; host_name: string; host_avatar: string }
+
 // The server keeps the same two lists and refuses anything else (server/utils/spaces.ts).
 export const SPACE_TOPICS = ['Crypto', 'Music', 'Tech', 'Art', 'Gaming', 'Business', 'Sports', 'Life'];
 export const SPACE_REACTIONS = ['❤️', '👏', '😂', '🔥', '💯', '🎉'];

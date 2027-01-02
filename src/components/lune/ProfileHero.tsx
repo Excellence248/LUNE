@@ -1,3 +1,4 @@
+import { sized } from '@/lib/images';
 import VerifiedBadge from '@/components/lune/VerifiedBadge';
 import LevelBadge from '@/components/lune/LevelBadge';
 import React, { useEffect, useState } from 'react';
@@ -39,7 +40,7 @@ const ProfileHero = ({ name, handle, subtitle, avatarUrl, coverUrl, bio, actions
   <section>
     <div className="relative h-44 md:h-64 overflow-hidden border-b border-white/[0.06]">
       {cover ? (
-        <img src={cover} alt="" onError={() => setCoverFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
+        <img src={sized(cover, 1280)} alt="" onError={() => setCoverFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <>
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_120%,hsl(271_91%_55%/0.55),transparent_55%),radial-gradient(ellipse_at_10%_-20%,hsl(250_90%_50%/0.35),transparent_50%),linear-gradient(180deg,hsl(262_50%_8%),hsl(260_40%_4%))]" />

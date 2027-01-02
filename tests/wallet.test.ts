@@ -66,7 +66,10 @@ test('an old sign-in request has expired', (t) => {
 
 test('a wallet session reads back as the same member and wallet', () => {
   const token = createWalletSession('11111111-1111-4111-8111-111111111111', 'WalletAddr');
-  assert.deepEqual(readWalletSession(token), { profileId: '11111111-1111-4111-8111-111111111111', wallet: 'WalletAddr' });
+  const { issuedAt, ...session } = readWalletSession(token)!;
+  assert.deepEqual(session, { profileId: '11111111-1111-4111-8111-111111111111', wallet: 'WalletAddr', sessionId: null });
+  assert.ok(Math.abs(Date.now() - issuedAt) < 5000);
+  assert.equal(readWalletSession(createWalletSession('me', 'WalletAddr', 'row'))?.sessionId, 'row');
 });
 
 test('a forged or edited session is refused', () => {

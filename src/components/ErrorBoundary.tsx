@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportError } from '@/lib/errorReports';
 
 interface State {
   failed: boolean;
@@ -17,6 +18,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Lune crashed while rendering', error, info.componentStack);
+    reportError(error);
   }
 
   render() {

@@ -1,7 +1,8 @@
 import { HTTPError, getCookie, type H3Event } from 'nitro/h3';
 import { sql } from './db';
 import { ageStatus } from './age';
-import { WALLET_COOKIE, readWalletSession } from './wallet';
+import { newsReady } from './ready';
+import { SECOND_STEP_COOKIE, WALLET_COOKIE, passedSecondStep, readWalletSession } from './wallet';
 
 export interface SessionProfile {
   id: string;
@@ -18,10 +19,34 @@ export interface Viewer {
   email: string | null;
   emailVerified: boolean;
   profile: SessionProfile;
+  /** The sign-in's row in wallet_sessions, for a wallet sign-in that has one. */
+  sessionId?: string | null;
 }
 
+interface Gate { cutoff: number | null; two_step: string | null }
+type Row = SessionProfile & { gate?: Gate | null };
+
+// What may stop a valid sign-in: "sign out everywhere", and a second step that hasn't been given yet.
+const GATE = `, (select jsonb_build_object('cutoff', (extract(epoch from g.signed_out_before) * 1000)::bigint, 'two_step', case when g.two_step_on is not null then g.two_step_id end)
+  from public.account_security g where g.profile_id = p.id) as gate`;
+const COLUMNS = 'p.id, p.username, p.display_name, p.bio, public.avatar_src(p) as avatar_url, p.cover_url, p.wallet_address';
+
+/** Someone who signed in but still owes their second step. They count as a guest everywhere until they give it. */
+export interface Waiting { profileId: string; twoStepId: string }
+export const waitingFor = (event: H3Event) => (event.context as { secondStep?: Waiting }).secondStep ?? null;
+
+/** Takes the gate off the profile; null (and noted on the event) if the second step is still owed. */
+const pass = (event: H3Event, row: Row): SessionProfile | null => {
+  const { gate, ...profile } = row;
+  if (gate?.two_step && !passedSecondStep(getCookie(event, SECOND_STEP_COOKIE), profile.id, gate.two_step, gate.cutoff ?? 0)) {
+    (event.context as { secondStep?: Waiting }).secondStep = { profileId: profile.id, twoStepId: gate.two_step };
+    return null;
+  }
+  return profile;
+};
+
 // The viewer's own profile; avatar_src turns an inline avatar into a cacheable URL.
-const profileColumns = (rows: Record<string, unknown>[]) => rows[0] as unknown as SessionProfile | undefined;
+const profileColumns = (rows: Record<string, unknown>[]) => rows[0] as unknown as Row | undefined;
 
 /**
  * Who is calling: a wallet session (our signed cookie) or a Neon Auth email session, which Neon Auth
@@ -30,11 +55,17 @@ const profileColumns = (rows: Record<string, unknown>[]) => rows[0] as unknown a
  */
 export const getViewer = async (event: H3Event): Promise<Viewer | null> => {
   const wallet = readWalletSession(getCookie(event, WALLET_COOKIE));
+  const ready = await newsReady();
   if (wallet) {
-    const profile = profileColumns(await sql`
-      select p.id, p.username, p.display_name, p.bio, public.avatar_src(p) as avatar_url, p.cover_url, p.wallet_address
-      from public.profiles p where p.id = ${wallet.profileId} and p.wallet_address = ${wallet.wallet}`);
-    if (profile?.id) return { kind: 'wallet', email: null, emailVerified: false, profile };
+    // A sign-in with a row lasts as long as its row; one from before they existed, until the next "sign out everywhere".
+    const row = profileColumns(await sql.query(
+      `select ${COLUMNS}${ready ? GATE : ''} from public.profiles p where p.id = $1 and p.wallet_address = $2
+       ${ready ? 'and ($3::uuid is null or exists (select 1 from public.wallet_sessions s where s.id = $3 and s.profile_id = p.id and s.expires_at > now()))' : ''}`,
+      [wallet.profileId, wallet.wallet, ...(ready ? [wallet.sessionId] : [])]));
+    if (row?.id && (wallet.sessionId || wallet.issuedAt >= (row.gate?.cutoff ?? 0))) {
+      const profile = pass(event, row);
+      return profile && { kind: 'wallet', email: null, emailVerified: false, profile, sessionId: wallet.sessionId };
+    }
   }
 
   const cookie = event.req.headers.get('cookie');
@@ -45,11 +76,11 @@ export const getViewer = async (event: H3Event): Promise<Viewer | null> => {
   const data = (await res.json()) as { user?: { id: string; email: string; emailVerified?: boolean } } | null;
   if (!data?.user?.id) return null;
   const { id, email, emailVerified = false } = data.user;
-  const profile = profileColumns(await sql`
-    select p.id, p.username, p.display_name, p.bio, public.avatar_src(p) as avatar_url, p.cover_url, p.wallet_address
-    from public.ensure_email_profile(${id}, ${email}, ${emailVerified}) p`);
+  const row = profileColumns(await sql.query(
+    `select ${COLUMNS}${ready ? GATE : ''} from public.ensure_email_profile($1, $2, $3) p`, [id, email, emailVerified]));
   // A deleted account's cached session resolves to no profile.
-  return profile?.id ? { kind: 'email', email, emailVerified, profile } : null;
+  const profile = row?.id ? pass(event, row) : null;
+  return profile ? { kind: 'email', email, emailVerified, profile } : null;
 };
 
 /** Throws 403 unless the member has confirmed they are old enough. */
@@ -62,7 +93,7 @@ const requireAdult = async (profileId: string) => {
 /** Returns the caller, or throws 401 when nobody is signed in. */
 export const requireViewer = async (event: H3Event) => {
   const viewer = await getViewer(event);
-  if (!viewer) throw new HTTPError('Sign in to continue', { status: 401 });
+  if (!viewer) throw new HTTPError(waitingFor(event) ? 'Enter your sign-in code to continue' : 'Sign in to continue', { status: 401 });
   return viewer;
 };
 
